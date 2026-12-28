@@ -107,13 +107,13 @@ What it has not been shown to do: the effect is weaker at 5 matches and cannot b
 
 ## 6. Screen
 
-The order of the screen is the spec’s. Five things change:
+The screen has the spec’s parts. Five things change:
 
 - Game buttons are a list of five rows, so the odds line up and can be compared. Each row shows the game’s full name, such as Ultra Lotto 6/58, which is how players know the games. The rows are separated by thin lines; the selected row is tinted and its circle is filled and ticked.
 - Under the tickets, one line says how much the numbers are played compared with the average number in that game, and how many sets the model compared. It replaces the “Why this set” box.
-- “How it works” explains the model first, with a chart of how much each number is played, then the four rules.
+- “How it works” explains the model before the four rules, with a chart of how much each number is played.
 - “How it works” is a tab of its own. The spec asks for one screen with a collapsed section at the bottom. Leo asked on 28 December 2026 for a separate tab, so that the first page is clean and carries less. The page opens on “Pick numbers”. The honesty statement leads the second tab, and the footer stays under both. With JavaScript off there are no tabs: both parts show, one after the other.
-- In “Your chances”, the small table of prizes starts folded under “Prizes for 3, 4 and 5 numbers” and opens in place. The spec shows it at once. Folding it is Claude’s choice, to make the first page as short as Leo asked. The jackpot chance and the chance of any prize stay in view, with one line saying that nearly all prizes are the smallest one. That line gives no amount: the spec has the site label every prize amount, and the label is inside the fold with the table.
+- “Your chances” is on the “How it works” tab, straight after the honesty statement. The spec puts it on the first screen, under the tickets. Leo asked on 28 December 2026 to remove “Your chances” or at least simplify it. Taking it off the first tab and keeping it whole on the second is Claude’s choice, his to overrule. It still gives the jackpot chance, the chance of any prize and the table of prizes, for the game and the number of tickets picked, and the table is shown at once, as in the spec. The first tab keeps the jackpot odds beside each game. With JavaScript off the card would hold only blanks, so it is not shown.
 
 ## 7. Wording
 

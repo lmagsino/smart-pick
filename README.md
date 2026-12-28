@@ -8,7 +8,7 @@ A one-page lotto number picker for five games: Lotto 6/42, Mega Lotto 6/45, Supe
 
 It is an unofficial helper for people who can't decide what numbers to play. It is not connected to PCSO.
 
-The page has two tabs. **Pick numbers** has the games, your tickets and your chances. **How it works** explains the model and the four rules.
+The page has two tabs. **Pick numbers** has the games and your tickets. **How it works** has your chances, the model and the four rules.
 
 ## What the AI does
 

@@ -31,7 +31,7 @@ Leo's personal project: a one-page lotto number generator. The spec is `docs/SPE
 - Open it in a real browser at 360 px and desktop width, and show Leo screenshots.
 - The look Leo asked for on 28 Dec 2026: simple, white or light, not styled like an AI product. One light look on every device (no dark version: Claude's reading of "make it white or light", his to overrule), white and near-black with one deep blue and a small gold detail, no sparkle icons.
 - The title, the description and the help line name the games (Lotto 6/42 to Ultra Lotto 6/58) and nothing else: not PCSO, not the country. PCSO stays where the spec names it (footer, prize note) and where the page says whose results the model learned from.
-- Two tabs since 28 Dec 2026, at Leo's request: "Pick numbers" opens first, "How it works" holds the explanation. He wants the first tab clean and short, so new explanation goes on the second tab. The prize table is folded under "Your chances" (Claude's choice, his to overrule).
+- Two tabs since 28 Dec 2026, at Leo's request: "Pick numbers" opens first, "How it works" holds the explanation. He wants the first tab clean and short, so new explanation goes on the second tab. "Your chances" is on the second tab too: he asked to remove or simplify it, and moving it there whole is Claude's choice, his to overrule.
 
 ## Check your own work, as if someone else wrote it
 
