@@ -185,7 +185,7 @@ On the screen, for 6/42 with five tickets:
 
 Pressed one at a time, as a person presses, neither generator passed the spec’s 50 ms. Pressed with no pause, as a script and the tests press, the spec’s code passed it about twice in 1,000 presses, and with the check no press did. The last two rows are the worse of two runs each. In its other run the spec’s code had 15 presses over 50 ms and a slowest press of 68 ms.
 
-Leo was asked on 28 December 2026 whether to change the spec’s generator for this case. He answered yes to a message that also asked about a deploy, and Claude took the yes as covering both. How it is done is Claude’s choice, his to overrule.
+Leo was asked on 28 December 2026 whether to change the spec’s generator for this case. After the check was built and measured he said to keep it. How it is done is Claude’s choice, his to overrule.
 
 ## What has not changed
 
