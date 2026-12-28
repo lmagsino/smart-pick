@@ -186,6 +186,9 @@ h1 { display: flex; align-items: center; gap: 10px; font-size: 1.625rem; line-he
 .pick strong { display: block; font-weight: 700; }
 .pick span { color: var(--muted); font-size: 0.875rem; }
 
+/* A table cannot shrink below its longest words. Without these two rules it widens the whole tab at very large text. */
+#chances { min-width: 0; }
+.table-box { overflow-x: auto; }
 .chances { display: grid; gap: 8px; }
 .chances div { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 0 12px; }
 .chances dt { color: var(--muted); }
@@ -195,8 +198,8 @@ table { width: 100%; margin-top: 18px; border-collapse: collapse; font-size: 0.9
 caption { padding-bottom: 8px; text-align: left; font-weight: 600; }
 th, td { padding: 8px 0; text-align: left; font-weight: 400; border-top: 1px solid var(--line); }
 thead th { padding: 0 0 6px; border-top: 0; }
-tbody tr > :first-child { padding-right: 8px; color: var(--muted); }
-.odds { text-align: right; }
+tr > :first-child { padding-right: 8px; color: var(--muted); }
+.odds { padding-left: 8px; text-align: right; }
 
 .prose { display: grid; gap: 10px; font-size: 0.9375rem; }
 .prose h2 { margin-bottom: 2px; }
@@ -317,11 +320,13 @@ footer p { max-width: 30rem; margin: 0 auto; }
           <div><dt>Any prize</dt><dd><span id="any-chance"></span> <span class="percent">(<span id="any-percent"></span>)</span></dd></div>
         </dl>
         <p id="share-note" class="note" hidden>Your tickets share no numbers, which slightly raises the chance of at least one prize.</p>
-        <table id="prizes">
-          <caption>Odds for one ticket</caption>
-          <thead><tr><th scope="col">Matches</th><th scope="col">Prize</th><th scope="col" class="odds">Odds</th></tr></thead>
-          <tbody></tbody>
-        </table>
+        <div class="table-box">
+          <table id="prizes">
+            <caption>Odds for one ticket</caption>
+            <thead><tr><th scope="col">Match</th><th scope="col">Prize</th><th scope="col" class="odds">Odds</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
         <p class="note">Nearly all prizes are the <span id="small-prize"></span> one. The other two are shared among the winners, so “about” is a typical 2026 amount. These are prizes as listed by PCSO, check PCSO for current amounts.</p>
       </section>
       <section class="card prose" aria-labelledby="model-title">

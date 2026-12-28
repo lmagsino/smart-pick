@@ -24,6 +24,7 @@ const TAB_ORDER = ['tab-picker', '6-42', '6-45', '6-49', '6-55', '6-58', 'fewer'
 const GAME_COUNT = 5;
 const CONTROL_COUNT = GAME_COUNT + 4; // the games, −, +, Generate and Copy numbers
 const TAB_COUNT = 2; // Pick numbers, How it works
+const MIN_COLUMN_GAP = 8; // px between the text of neighbouring columns in the prize table
 
 const idOf = game => game.label.replace('/', '-');
 const gameById = id => spec.games.find(game => idOf(game) === id);
@@ -325,11 +326,13 @@ test('a larger text size setting is followed and still fits at 360 px', async t 
         pageWidth: document.documentElement.scrollWidth,
         tooWide: [...document.querySelectorAll('body *')].filter(el => el.getBoundingClientRect().right > window.innerWidth + 0.5).map(el => el.id || el.className || el.tagName),
         rows: [...document.querySelectorAll('#result .ticket')].map(row => [...row.children].map(ball => ({ top: ball.getBoundingClientRect().top, clipped: ball.scrollWidth > ball.clientWidth }))),
+        tableFits: (box => box.scrollWidth <= box.clientWidth)(document.querySelector('#prizes').parentElement),
       }));
       const first = await measure();
       await page.click('#tab-how');
       const second = await measure();
       assert.equal(first.bodyText, (16 * percent) / 100, 'body text grows with the setting');
+      assert.equal(second.tableFits, true, 'the prize table shows whole, with no scrolling inside its box');
       for (const [tab, layout] of [['Pick numbers', first], ['How it works', second]]) {
         assert.ok(layout.pageWidth <= PHONE.width, `${tab}: no sideways scrolling (page is ${layout.pageWidth}px wide)`);
         assert.deepEqual(layout.tooWide, [], tab);
@@ -339,6 +342,42 @@ test('a larger text size setting is followed and still fits at 360 px', async t 
         assert.equal(new Set(row.map(ball => ball.top)).size, 1, 'six balls on one line');
         assert.ok(row.every(ball => !ball.clipped), 'ball text fits');
       }
+    }));
+  }
+});
+
+test('with very large text on a small screen, “How it works” still fits: only the prize table scrolls sideways', async t => {
+  for (const [width, percent] of [[360, 175], [360, 200], [320, 200]]) {
+    await t.test(`${width} px wide, text at ${percent}%`, () => withPage({ viewport: { width, height: PHONE.height } }, async ({ page }) => {
+      await page.evaluate(size => { document.documentElement.style.fontSize = `${size}%`; }, percent);
+      await page.click(gameButton('6-58')); // the longest prize amounts and odds
+      await page.click('#tab-how');
+      const layout = await page.evaluate(() => {
+        const box = document.querySelector('#prizes').parentElement;
+        box.scrollLeft = box.scrollWidth;
+        return {
+          pageWidth: document.documentElement.scrollWidth,
+          tooWide: [...document.querySelectorAll('#how *')].filter(el => !el.closest('#prizes') && el.getClientRects().length && el.getBoundingClientRect().right > window.innerWidth + 0.5).map(el => el.id || el.className || el.tagName),
+          tableNeedsRoom: box.scrollWidth > box.clientWidth,
+          lastColumnReached: [...document.querySelectorAll('#prizes .odds')].every(cell => cell.getBoundingClientRect().right <= box.getBoundingClientRect().right + 0.5),
+          // The space between the text of one cell and the text of the next, per row.
+          gaps: [...document.querySelectorAll('#prizes tr')].flatMap(row => {
+            const spans = [...row.children].map(cell => {
+              const range = document.createRange();
+              range.selectNodeContents(cell);
+              const rects = [...range.getClientRects()];
+              return { left: Math.min(...rects.map(rect => rect.left)), right: Math.max(...rects.map(rect => rect.right)) };
+            });
+            return spans.slice(1).map((span, i) => Math.round(span.left - spans[i].right));
+          }),
+        };
+      });
+      assert.equal(layout.pageWidth, width, 'the page does not scroll sideways');
+      assert.deepEqual(layout.tooWide, [], 'nothing but the table is wider than the screen');
+      assert.equal(layout.tableNeedsRoom, true, 'this is a size at which the table cannot fit');
+      assert.equal(layout.lastColumnReached, true, 'scrolling the table brings its last column into view');
+      assert.equal(layout.gaps.length, 8, 'two gaps in each of the four rows');
+      assert.ok(Math.min(...layout.gaps) >= MIN_COLUMN_GAP, `columns do not run into each other (gaps ${layout.gaps.join(', ')} px)`);
     }));
   }
 });
