@@ -541,6 +541,11 @@ test('everything works with the keyboard alone, with a visible focus ring', () =
   await press('Home', 'tab-picker');
   await press('End', 'tab-how');
   await press('Home', 'tab-picker');
+  // With a modifier held these keys are the browser's, such as Alt+Left for Back.
+  for (const key of ['Alt+ArrowRight', 'Control+ArrowRight', 'Meta+ArrowRight', 'Shift+ArrowRight', 'Alt+End']) {
+    await press(key, 'tab-picker');
+    assert.deepEqual(await showing(), ['picker'], `${key} leaves the tab alone`);
+  }
   await press('Tab', '6-42');
   assertValidSet(await readState(page), '6-55', 1);
 }));
