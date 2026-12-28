@@ -35,6 +35,8 @@ Leo's personal project: a one-page lotto number generator. The spec is `docs/SPE
 - Granular commits: small steps, one idea per commit, push after each one. Run the related tests before each commit.
 - Never force-push, rewrite pushed history or make the repo public.
 - Don't publish or deploy the site without Leo's OK.
+- The site is live at https://smart-pick-flax.vercel.app (Vercel project `smart-pick` in Leo's personal account). Deploy only on his OK, from this folder, with `npx vercel deploy --prod`. The GitHub repo is not connected to Vercel, so a push does not deploy; keep it that way.
+- `.vercelignore` publishes `index.html` only. After a deploy, check that `/CLAUDE.md` and `/docs/SPEC.md` return 404. If the Vercel CLI writes `.env.local`, delete it: the site needs no token.
 
 ## Personal project rules
 
