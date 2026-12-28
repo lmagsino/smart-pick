@@ -1,10 +1,10 @@
 # AI Smart Pick
 
-A one-page lotto number picker for five Philippine games: 6/42, 6/45, 6/49, 6/55 and 6/58. Choose a game, choose 1 to 5 tickets, press Generate. A small trained model keeps the numbers that fewer people play.
+A one-page lotto number picker for five games: Lotto 6/42, Mega Lotto 6/45, Super Lotto 6/49, Grand Lotto 6/55 and Ultra Lotto 6/58. Choose a game, choose 1 to 5 tickets, press Generate. A small trained model keeps the numbers that fewer people play.
 
 **Try it: https://smart-pick-flax.vercel.app**
 
-<img src="docs/screenshots/phone-light-first-visit.png" alt="AI Smart Pick on a phone, light theme" width="260"> <img src="docs/screenshots/phone-dark-first-visit.png" alt="AI Smart Pick on a phone, dark theme" width="260">
+<img src="docs/screenshots/phone-first-visit.png" alt="AI Smart Pick on a phone: the list of five games, the Generate button and one ticket" width="250"> <img src="docs/screenshots/desktop-first-visit.png" alt="AI Smart Pick on a desktop: games on the left, the ticket and its chances on the right" width="560">
 
 It is an unofficial helper for people who can't decide what numbers to play. It is not connected to PCSO.
 
@@ -122,7 +122,7 @@ npm test
 | `npm test` | Everything, in about 80 seconds |
 | `npm run test:logic` | The rules, the generator, the model and the wording checks |
 | `npm run test:browser` | The real page in Chromium: layout, keyboard, clipboard, storage, speed, contrast |
-| `npm run screenshots` | Phone and desktop screenshots, light and dark, saved to `docs/screenshots/` |
+| `npm run screenshots` | Phone and desktop screenshots, saved to `docs/screenshots/` |
 
 One test is statistical (400,000 random tickets) and can fail by chance about once in 2,000 runs. Run it again if it does. The speed test needs a quiet computer: it fails if anything else is keeping the processor busy.
 

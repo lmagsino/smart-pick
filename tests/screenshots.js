@@ -1,5 +1,5 @@
 // Saves screenshots of the real page to docs/screenshots/: phone (360 px) and
-// desktop, light and dark. Run with: npm run screenshots
+// desktop. Run with: npm run screenshots
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -29,23 +29,21 @@ const SHOTS = {
   fs.mkdirSync(OUT, { recursive: true });
   const browser = await chromium.launch();
   for (const [device, viewport] of Object.entries(SIZES)) {
-    for (const colorScheme of ['light', 'dark']) {
-      for (const [shot, steps] of Object.entries(SHOTS)) {
-        const context = await browser.newContext({ viewport, colorScheme, deviceScaleFactor: 2, permissions: ['clipboard-write'] });
-        const page = await context.newPage();
-        await page.goto(pathToFileURL(INDEX).href);
-        await steps(page);
-        await page.waitForTimeout(300);
-        const file = `${device}-${colorScheme}-${shot}.png`;
-        await page.screenshot({ path: path.join(OUT, file), fullPage: true });
-        console.log(`docs/screenshots/${file}`);
-        await context.close();
-      }
+    for (const [shot, steps] of Object.entries(SHOTS)) {
+      const context = await browser.newContext({ viewport, deviceScaleFactor: 2, permissions: ['clipboard-write'] });
+      const page = await context.newPage();
+      await page.goto(pathToFileURL(INDEX).href);
+      await steps(page);
+      await page.waitForTimeout(300);
+      const file = `${device}-${shot}.png`;
+      await page.screenshot({ path: path.join(OUT, file), fullPage: true });
+      console.log(`docs/screenshots/${file}`);
+      await context.close();
     }
   }
 
   // The chart on its own, for the README.
-  const context = await browser.newContext({ viewport: { width: 760, height: 900 }, colorScheme: 'light', deviceScaleFactor: 2 });
+  const context = await browser.newContext({ viewport: { width: 760, height: 900 }, deviceScaleFactor: 2 });
   const page = await context.newPage();
   await page.goto(pathToFileURL(INDEX).href);
   await page.click('#games button[data-game="6-58"]');
