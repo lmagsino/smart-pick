@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { pathToFileURL } = require('node:url');
 const { chromium } = require('playwright');
-const { INDEX } = require('./helpers/page-source');
+const { INDEX, readIndex } = require('./helpers/page-source');
 const { setProblems } = require('./helpers/rules-oracle');
 const { BANNED } = require('./helpers/banned');
 const spec = require('./helpers/spec');
@@ -658,6 +658,57 @@ test('the reduced-motion setting is respected', async t => {
     const animations = await page.evaluate(() => document.getAnimations().map(a => ({ ms: a.effect.getComputedTiming().duration, repeats: a.effect.getComputedTiming().iterations })));
     for (const a of animations) assert.ok(a.ms <= 250 && a.repeats === 1, `short and plays once: ${JSON.stringify(a)}`);
   }));
+});
+
+test('a broken random source shows a short message instead of stale or missing numbers', async t => {
+  const broken = {
+    'it only returns zeros, so no ticket passes the rules': () => { crypto.getRandomValues = buffer => buffer.fill(0); },
+    'it throws': () => { crypto.getRandomValues = () => { throw new Error('no random numbers'); }; },
+  };
+  for (const [name, init] of Object.entries(broken)) {
+    await t.test(name, () => withPage({ init }, async ({ page }) => {
+      const message = 'Couldn’t make a set. Press Generate again.';
+      assert.equal((await page.textContent('#result')).trim(), message);
+      assert.equal((await page.textContent('#live')).trim(), message);
+      assert.equal(await page.locator('#result .ball').count(), 0);
+      await page.click('#copy');
+      await page.click(gameButton('6-58'));
+      assert.equal((await page.textContent('#jackpot-chance')).trim(), '1 in 40,475,358', 'the chances still show');
+
+      await page.evaluate(() => { delete crypto.getRandomValues; });
+      await page.click('#generate');
+      assertValidSet(await readState(page), '6-58', 1);
+    }));
+  }
+});
+
+// The spec: "another 6-number game such as 6/45 needs only one more entry".
+// The prize amounts below are made up for the test.
+test('one more entry in GAMES is enough to add a game', async () => {
+  const entry = '  { id: "6-45", label: "6/45", name: "Test Lotto 6/45", max: 45, minHigh: 2, prizes: { 3: 11, 4: 222, 5: 33333 } },\n';
+  const html = readIndex().replace('const GAMES = [\n', `const GAMES = [\n${entry}`);
+  assert.ok(html.includes(entry));
+  const context = await browser.newContext({ viewport: PHONE });
+  try {
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', error => errors.push(String(error)));
+    await page.setContent(html);
+    assert.equal(await page.locator('#games button').count(), 5);
+    await page.click(gameButton('6-45'));
+    for (let i = 0; i < 4; i++) await tap(page, '#more');
+    const state = await readState(page);
+    assert.equal(state.game, '6-45');
+    assert.deepEqual(setProblems(state.rows.map(row => row.map(Number)), { max: 45, minHigh: 2 }, 5), []);
+    assert.equal((await page.textContent(`${gameButton('6-45')} .game-odds`)).trim(), '1 in 8,145,060');
+    assert.equal((await page.textContent('#jackpot-chance')).trim(), '1 in 1,629,012');
+    assert.deepEqual(await page.$$eval('#prizes tbody .prize', cells => cells.map(cell => cell.textContent)), ['₱11', '₱222', '₱33,333']);
+    assert.ok((await page.textContent('#how')).includes('On 6/45, at least 2 of the six numbers are 32 or higher.'));
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), PHONE.width);
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
 });
 
 test('accessibility basics: real buttons, a live region, one heading', () => withPage({}, async ({ page }) => {
