@@ -259,7 +259,7 @@ test('Copy numbers produces one line per ticket in the form 07-18-33-34-46-58', 
   }
 }));
 
-test('the page is usable at 360 px wide in light and dark themes', async t => {
+test('the page is usable at 360 px wide, and light whether the device is set to light or dark', async t => {
   for (const colorScheme of ['light', 'dark']) {
     await t.test(colorScheme, () => withPage({ colorScheme }, async ({ page }) => {
       const generate = await page.evaluate(() => document.querySelector('#generate').getBoundingClientRect().bottom);
@@ -298,7 +298,7 @@ test('the page is usable at 360 px wide in light and dark themes', async t => {
       }
       assert.ok(layout.smallestText >= MIN_TEXT_PX, `smallest text is ${layout.smallestText}px`);
       const brightness = layout.background.reduce((sum, v) => sum + v, 0) / 3;
-      assert.ok(colorScheme === 'light' ? brightness > 200 : brightness < 60, `${colorScheme} background is ${layout.background}`);
+      assert.ok(brightness > 235, `on a device set to ${colorScheme} the background is ${layout.background}`);
     }));
   }
 });
@@ -570,7 +570,7 @@ test(`a new set appears within ${SPEED_LIMIT_MS} ms of pressing Generate`, async
   }
 });
 
-test('text meets AA colour contrast in light and dark', async t => {
+test('text meets AA colour contrast on devices set to light and to dark', async t => {
   for (const colorScheme of ['light', 'dark']) {
     await t.test(colorScheme, () => withPage({ colorScheme, init: blockedClipboard['the browser refuses'] }, async ({ page }) => {
       await setCount(page, 2);
@@ -624,7 +624,7 @@ test('text meets AA colour contrast in light and dark', async t => {
   }
 });
 
-test('control outlines meet 3:1 contrast against the card in light and dark', async t => {
+test('control outlines meet 3:1 contrast against what is behind them, on devices set to light and to dark', async t => {
   for (const colorScheme of ['light', 'dark']) {
     await t.test(colorScheme, () => withPage({ colorScheme }, async ({ page }) => {
       await tap(page, '#more');
@@ -635,17 +635,19 @@ test('control outlines meet 3:1 contrast against the card in light and dark', as
           return 0.2126 * r + 0.7152 * g + 0.0722 * b;
         };
         const solid = color => (rgb(color)[3] ?? 1) === 1;
-        const surround = el => {
-          for (let node = el.parentElement; node; node = node.parentElement) {
+        const surround = start => {
+          for (let node = start; node; node = node.parentElement) {
             const color = getComputedStyle(node).backgroundColor;
             if (solid(color)) return color;
           }
         };
         const controls = [...document.querySelectorAll('#games button, #fewer, #more, #generate, #copy')];
         return controls.filter(el => el.getAttribute('aria-disabled') !== 'true').map(el => {
-          const style = getComputedStyle(el);
+          // A game row has no box around it: its outline is the radio ring, which sits on the row.
+          const isGame = el.matches('#games button');
+          const style = getComputedStyle(el, isGame ? '::before' : null);
           const edge = parseFloat(style.borderTopWidth) > 0 ? style.borderTopColor : style.backgroundColor;
-          const [a, b] = [luminance(edge), luminance(surround(el))].sort((x, y) => y - x);
+          const [a, b] = [luminance(edge), luminance(surround(isGame ? el : el.parentElement))].sort((x, y) => y - x);
           return { name: el.id || el.dataset.game, ratio: (a + 0.05) / (b + 0.05) };
         });
       });

@@ -94,7 +94,7 @@ What it has not been shown to do: the effect is weaker at 5 matches and cannot b
 
 The order of the screen is the spec’s. Three things change:
 
-- Game buttons are a list of five rows, so the odds line up and can be compared. Each row shows the game’s full name, such as Ultra Lotto 6/58, which is how players know the games.
+- Game buttons are a list of five rows, so the odds line up and can be compared. Each row shows the game’s full name, such as Ultra Lotto 6/58, which is how players know the games. The rows are separated by thin lines; the selected row is tinted and its circle is filled and ticked.
 - Under the tickets, one line says how much the numbers are played compared with the average number in that game, and how many sets the model compared. It replaces the “Why this set” box.
 - “How it works” explains the model first, with a chart of how much each number is played, then the four rules.
 
@@ -105,6 +105,14 @@ The spec’s wording rules all stay, including every banned phrase. Added:
 - The site may say that a model was trained on PCSO results and that it favours numbers fewer people play.
 - The site must say, wherever it describes the model, that the model cannot make a number more likely to be drawn.
 - The site must not add a delay or an effect that makes the model look busy.
+
+## 8. Look
+
+Leo asked for a look that is simple, white or light, and not styled like an AI product. The details are Claude’s choices.
+
+- One look, and it is light. The spec asks for light and dark themes. The site is now light on every device, including one set to dark. Reading “make it white or light” as “no dark version” is Claude’s reading. The tests still open the page on a device set to dark, and check that it stays light and readable there.
+- White cards on a paper-white page, near-black text, one deep blue for the main button and the selected game, and one small gold detail. No sparkle icons and no chat bubble.
+- Leo pointed to white, red, yellow and blue. The site uses white, a deep blue and a little gold, in its own shades, and no red. The spec’s rule stands: it does not use PCSO’s logo or page design, and it is not made to look like PCSO’s site.
 
 ## What has not changed
 

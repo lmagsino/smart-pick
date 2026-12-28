@@ -4,51 +4,35 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="only light">
+<meta name="theme-color" content="#f8f7f4">
 <meta name="description" content="An unofficial number picker for Lotto 6/42, Mega Lotto 6/45, Super Lotto 6/49, Grand Lotto 6/55 and Ultra Lotto 6/58. It picks numbers that fewer people play and shows the true odds.">
 <title>AI Smart Pick: number picker for lotto 6/42 to 6/58</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d6b59'/%3E%3Cpath fill='%23fffdf9' d='M16 6c.9 6.2 3.8 9.1 10 10-6.2.9-9.1 3.8-10 10-.9-6.2-3.8-9.1-10-10 6.2-.9 9.1-3.8 10-10z'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14.5' fill='%2316357a' stroke='%23ffffff' stroke-width='1.5'/%3E%3Ccircle cx='16' cy='16' r='5.5' fill='%23d9ad45'/%3E%3C/svg%3E">
 <style>
 :root {
-  color-scheme: light dark;
-  --bg: #f5f2ea;
-  --surface: #fffdf9;
-  --text: #1d2925;
-  --muted: #4f5c56;
-  --line: #d8d2c4;
-  --control-line: #7d8d85;
-  --accent: #1d6b59;
+  color-scheme: only light;
+  --bg: #f8f7f4;
+  --surface: #ffffff;
+  --text: #10192b;
+  --muted: #5a6475;
+  --line: #e7e4dd;
+  --control-line: #848ea2;
+  --accent: #16357a;
   --on-accent: #ffffff;
-  --on-accent-muted: #dff0ea;
-  --tint: #e2efe9;
-  --tint-line: #b9d3c9;
-  --bar: #84948c;
-  --focus: #1d6b59;
-  --rounded: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --tint: #f1f4fa;
+  --tint-line: #c3cde3;
+  --panel: #f6f5f1;
+  --gold: #b98a1e;
+  --bar: #8a93a6;
+  --focus: #16357a;
+  --shadow: 0 1px 2px rgba(16, 25, 43, 0.04), 0 12px 32px -18px rgba(16, 25, 43, 0.14);
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #131917;
-    --surface: #1b2320;
-    --text: #e8eee9;
-    --muted: #a6b3ac;
-    --line: #35423d;
-    --control-line: #6f8078;
-    --accent: #7fd1b9;
-    --on-accent: #0e1d18;
-    --on-accent-muted: #17352c;
-    --tint: #24332e;
-    --tint-line: #3d564d;
-    --bar: #6f8078;
-    --focus: #9be0cb;
-  }
-}
-
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
-  padding: 16px 16px 28px;
+  padding: 20px 16px 32px;
   background: var(--bg);
   color: var(--text);
   font: 1rem/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -72,28 +56,21 @@ button {
   white-space: nowrap;
 }
 
-main { max-width: 30rem; margin: 0 auto; display: grid; gap: 12px; }
-.column { display: grid; gap: 12px; align-content: start; min-width: 0; }
-.card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 16px; }
-h2 { font-size: 1rem; line-height: 1.3; font-weight: 700; }
-.heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 2px 8px; margin-bottom: 10px; }
+main { max-width: 30rem; margin: 0 auto; display: grid; gap: 14px; }
+.column { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 18px 16px; box-shadow: var(--shadow); }
+h2, .count-row > span, thead th { color: var(--muted); font-size: 0.75rem; line-height: 1.3; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; }
+.heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 2px 8px; margin-bottom: 12px; }
 .sub { color: var(--muted); font-size: 0.875rem; }
-.note { color: var(--muted); font-size: 0.875rem; margin-top: 10px; }
+.note { color: var(--muted); font-size: 0.875rem; margin-top: 12px; }
 
-.intro { padding: 4px 2px 2px; }
-h1 {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-family: var(--rounded);
-  font-size: 1.75rem;
-  line-height: 1.2;
-  font-weight: 800;
-}
-.mark { flex: none; width: 30px; height: 30px; fill: var(--accent); }
-.ai { color: var(--accent); }
-.spark { flex: none; width: 1.1em; height: 1.1em; fill: currentColor; }
-.intro p { max-width: 30rem; margin-top: 4px; color: var(--muted); }
+.intro { padding: 6px 2px 4px; }
+h1 { display: flex; align-items: center; gap: 10px; font-size: 1.625rem; line-height: 1.2; font-weight: 700; letter-spacing: -0.02em; }
+.mark { flex: none; width: 26px; height: 26px; }
+.mark .ring { fill: none; stroke: var(--accent); stroke-width: 3; }
+.mark .dot { fill: var(--gold); }
+.ai { color: var(--accent); font-weight: 400; }
+.intro p { max-width: 40rem; margin-top: 6px; color: var(--muted); }
 
 /* One row per game, so the odds line up and can be compared at a glance. */
 .games { display: grid; }
@@ -103,22 +80,21 @@ h1 {
   align-items: center;
   flex-wrap: wrap;
   gap: 0 8px;
-  min-height: 46px;
+  min-height: 48px;
   padding: 6px 12px;
   text-align: left;
-  background: var(--bg);
-  border: 1.5px solid var(--control-line);
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--line);
 }
-.game + .game { margin-top: -1.5px; }
-.game:first-child { border-radius: 14px 14px 0 0; }
-.game:last-child { border-radius: 0 0 14px 14px; }
-/* Rows share their borders, so the focus ring and the selected row must sit above their neighbours. */
-.game:focus-visible, .game[aria-pressed="true"] { z-index: 1; }
+/* The selected row is a tinted pill, so the hairlines above and below it are hidden. */
+.game:first-child, .game[aria-pressed="true"], .game[aria-pressed="true"] + .game { border-top-color: transparent; }
+.game:focus-visible { z-index: 1; border-radius: 12px; }
 .game-label { font-size: 1rem; line-height: 1.2; font-weight: 500; }
-.game-label b { font-weight: 800; }
+.game-label b { font-weight: 700; }
 .game-odds { margin-left: auto; color: var(--muted); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
-.game[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.game[aria-pressed="true"] .game-odds { color: var(--on-accent-muted); }
+.game[aria-pressed="true"] { background: var(--tint); border-radius: 12px; }
+.game[aria-pressed="true"] .game-odds { color: var(--text); }
 /* Selection must not depend on colour alone. */
 .game::before {
   content: "";
@@ -127,16 +103,15 @@ h1 {
   place-items: center;
   width: 20px;
   height: 20px;
-  border: 1.5px solid var(--control-line);
+  border: 1px solid var(--control-line);
   border-radius: 50%;
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   line-height: 1;
   font-weight: 800;
 }
-.game[aria-pressed="true"]::before { content: "✓"; background: var(--on-accent); border-color: var(--on-accent); color: var(--accent); }
+.game[aria-pressed="true"]::before { content: "✓"; background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 
-.count-row { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }
-.count-row > span { font-weight: 700; }
+.count-row { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; }
 .stepper { display: flex; align-items: center; gap: 6px; }
 .stepper button {
   display: grid;
@@ -144,30 +119,27 @@ h1 {
   width: 44px;
   height: 44px;
   padding: 0;
-  background: var(--bg);
-  border: 1.5px solid var(--control-line);
+  background: var(--surface);
+  border: 1px solid var(--control-line);
   border-radius: 50%;
-  font-size: 1.375rem;
+  font-size: 1.25rem;
   line-height: 1;
-  font-weight: 700;
+  font-weight: 500;
 }
-.stepper button[aria-disabled="true"] { color: var(--line); border-color: var(--line); cursor: default; }
-#count { min-width: 2.25rem; text-align: center; font-family: var(--rounded); font-size: 1.25rem; font-weight: 800; }
+.stepper button[aria-disabled="true"] { color: var(--tint-line); border-color: var(--tint-line); cursor: default; }
+#count { min-width: 2.25rem; text-align: center; font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 #generate {
   width: 100%;
-  min-height: 56px;
-  margin-top: 14px;
+  min-height: 54px;
+  margin-top: 16px;
   background: var(--accent);
   color: var(--on-accent);
   border: 0;
   border-radius: 14px;
-  font-size: 1.125rem;
-  font-weight: 800;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
   transition: transform 0.08s ease-out;
 }
 #generate:active { transform: scale(0.985); }
@@ -184,56 +156,54 @@ h1 {
   place-items: center;
   aspect-ratio: 1;
   background: var(--tint);
-  border: 1.5px solid var(--tint-line);
+  border: 1px solid var(--tint-line);
   border-radius: 50%;
-  font-family: var(--rounded);
   font-size: 1.0625rem;
-  font-weight: 800;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 @keyframes settle { from { opacity: 0; transform: translateY(4px); } }
-.copy-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 14px; }
+.copy-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 16px; }
 #copy {
   min-height: 44px;
   padding: 0 16px;
   background: transparent;
-  color: var(--accent);
-  border: 1.5px solid var(--accent);
+  border: 1px solid var(--control-line);
   border-radius: 12px;
-  font-weight: 700;
+  font-size: 0.9375rem;
+  font-weight: 600;
 }
 #copy-status { color: var(--muted); font-size: 0.875rem; }
 
-/* One square corner: reads as a reply from the model, like a chat bubble. */
-.pick { display: flex; align-items: flex-start; gap: 10px; margin-top: 14px; padding: 12px 14px; background: var(--tint); border-radius: 4px 14px 14px 14px; font-size: 0.9375rem; }
-.pick .spark { margin-top: 3px; color: var(--accent); }
-.pick strong { display: block; }
+.pick { margin-top: 16px; padding: 1px 0 1px 12px; border-left: 2px solid var(--gold); font-size: 0.9375rem; }
+.pick strong { display: block; font-weight: 700; }
 .pick span { color: var(--muted); font-size: 0.875rem; }
 
 .chances { display: grid; gap: 8px; }
 .chances div { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 0 12px; }
 .chances dt { color: var(--muted); }
-.chances dd { font-size: 1.0625rem; font-weight: 800; font-variant-numeric: tabular-nums; text-align: right; }
-.chances .percent { color: var(--muted); font-weight: 600; }
-table { width: 100%; margin-top: 16px; border-collapse: collapse; font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
-caption { padding-bottom: 6px; text-align: left; font-weight: 700; }
+.chances dd { font-size: 1.0625rem; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+.chances .percent { color: var(--muted); font-weight: 500; }
+table { width: 100%; margin-top: 18px; border-collapse: collapse; font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
+caption { padding-bottom: 8px; text-align: left; font-weight: 600; }
 th, td { padding: 8px 0; text-align: left; font-weight: 400; border-top: 1px solid var(--line); }
-thead th { padding: 0 0 6px; color: var(--muted); font-size: 0.8125rem; font-weight: 600; border-top: 0; }
+thead th { padding: 0 0 6px; border-top: 0; }
+tbody tr > :first-child { padding-right: 8px; color: var(--muted); }
 .odds { text-align: right; }
 
 #how { padding: 6px 16px; }
-summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; font-weight: 700; cursor: pointer; list-style: none; }
+summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; font-weight: 600; cursor: pointer; list-style: none; }
 summary::-webkit-details-marker { display: none; }
-summary::after { content: "+"; font-size: 1.25rem; line-height: 1; }
+summary::after { content: "+"; color: var(--muted); font-size: 1.25rem; line-height: 1; font-weight: 400; }
 details[open] summary::after { content: "−"; }
 .how-body { display: grid; gap: 10px; padding: 4px 0 12px; font-size: 0.9375rem; }
 .how-body ol { display: grid; gap: 6px; padding-left: 1.25rem; }
-.how-body h3 { margin-top: 6px; font-size: 1rem; line-height: 1.3; }
-.honesty { padding: 12px; background: var(--tint); border-radius: 12px; font-weight: 600; }
+.how-body h3 { margin-top: 8px; font-size: 1rem; line-height: 1.3; }
+.honesty { padding: 12px 14px; background: var(--panel); border-radius: 12px; font-weight: 600; }
 
 /* One thin column per number. Your numbers are darker and carry a dot, so colour is not the only cue. */
 .chart { margin: 4px 0; }
-.chart figcaption { font-size: 0.875rem; font-weight: 700; }
+.chart figcaption { font-size: 0.875rem; font-weight: 600; }
 .bars { position: relative; display: flex; align-items: flex-end; gap: 1px; height: 84px; margin-top: 12px; border-bottom: 1px solid var(--control-line); }
 .bars::after { content: ""; position: absolute; left: 0; right: 0; bottom: var(--average); border-top: 1.5px dashed var(--muted); }
 .bar { position: relative; flex: 1; min-width: 0; height: 100%; display: flex; align-items: flex-end; }
@@ -249,18 +219,21 @@ details[open] summary::after { content: "−"; }
 .legend .yours i { background: var(--accent); }
 .legend .average i { height: 0; background: none; border-top: 1.5px dashed var(--muted); border-radius: 0; }
 
-footer { margin-top: 20px; color: var(--muted); font-size: 0.8125rem; text-align: center; }
+footer { margin-top: 24px; color: var(--muted); font-size: 0.8125rem; text-align: center; }
 footer p { max-width: 30rem; margin: 0 auto; }
 
 @media (hover: hover) {
-  .game:hover { z-index: 1; }
-  .game:hover, .stepper button:not([aria-disabled="true"]):hover { border-color: var(--accent); }
+  .game:not([aria-pressed="true"]):hover { background: var(--panel); }
+  .stepper button:not([aria-disabled="true"]):hover, #copy:hover { border-color: var(--accent); }
 }
 @media (min-width: 880px) {
   body { padding: 40px 32px 48px; }
   main { max-width: 58rem; grid-template-columns: 22rem minmax(0, 1fr); gap: 20px; align-items: start; }
-  .intro { grid-column: 1 / -1; }
+  .intro { grid-column: 1 / -1; padding-bottom: 8px; }
+  h1 { font-size: 1.875rem; }
   .column { gap: 20px; }
+  .card { padding: 22px 20px; }
+  #how { padding: 8px 20px; }
   .ticket { gap: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -273,7 +246,7 @@ footer p { max-width: 30rem; margin: 0 auto; }
 <main>
   <header class="intro">
     <h1>
-      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M14 4c1 7.5 4.5 11 12 12-7.5 1-11 4.5-12 12-1-7.5-4.5-11-12-12 7.5-1 11-4.5 12-12z"/><path d="M26 2c.4 2.6 1.4 3.6 4 4-2.6.4-3.6 1.4-4 4-.4-2.6-1.4-3.6-4-4 2.6-.4 3.6-1.4 4-4z"/></svg>
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><circle class="ring" cx="16" cy="16" r="12.5"/><circle class="dot" cx="16" cy="16" r="5"/></svg>
       <span><span class="ai">AI</span> Smart Pick</span>
     </h1>
     <p>Can’t decide your lotto numbers? Pick a game and press Generate.</p>
@@ -296,7 +269,7 @@ footer p { max-width: 30rem; margin: 0 auto; }
         </div>
       </div>
 
-      <button type="button" id="generate"><svg class="spark" viewBox="0 0 32 32" aria-hidden="true"><path d="M14 4c1 7.5 4.5 11 12 12-7.5 1-11 4.5-12 12-1-7.5-4.5-11-12-12 7.5-1 11-4.5 12-12z"/><path d="M26 2c.4 2.6 1.4 3.6 4 4-2.6.4-3.6 1.4-4 4-.4-2.6-1.4-3.6-4-4 2.6-.4 3.6-1.4 4-4z"/></svg>Generate</button>
+      <button type="button" id="generate">Generate</button>
     </section>
   </div>
 
@@ -312,7 +285,6 @@ footer p { max-width: 30rem; margin: 0 auto; }
         <span id="copy-status" role="status"></span>
       </div>
       <div id="pick-note" class="pick">
-        <svg class="spark" viewBox="0 0 32 32" aria-hidden="true"><path d="M14 4c1 7.5 4.5 11 12 12-7.5 1-11 4.5-12 12-1-7.5-4.5-11-12-12 7.5-1 11-4.5 12-12z"/><path d="M26 2c.4 2.6 1.4 3.6 4 4-2.6.4-3.6 1.4-4 4-.4-2.6-1.4-3.6-4-4 2.6-.4 3.6-1.4 4-4z"/></svg>
         <p><strong id="pick-figure"></strong> <span id="pick-how"></span></p>
       </div>
       <p id="live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
