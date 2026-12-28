@@ -142,12 +142,16 @@ test('the chances on screen match the tables in the spec and its changes for eve
   for (const game of spec.games) {
     const id = idOf(game);
     const odds = spec.oneTicketOdds[game.label];
+    await page.click('#tab-picker');
     await page.click(gameButton(id));
     assert.equal((await page.textContent(`${gameButton(id)} .game-odds`)).trim(), odds.jackpot, `${game.label} button`);
 
     for (let count = 1; count <= 5; count++) {
+      await page.click('#tab-picker');
       await setCount(page, count);
+      await page.click('#tab-how'); // where the chances are shown
       const shown = await page.evaluate(() => ({
+        inView: ['#jackpot-chance', '#any-chance', '#any-percent', '#prizes'].every(selector => document.querySelector(selector).getClientRects().length > 0),
         jackpot: document.querySelector('#jackpot-chance').textContent.trim(),
         any: document.querySelector('#any-chance').textContent.trim(),
         percent: document.querySelector('#any-percent').textContent.trim(),
@@ -156,6 +160,7 @@ test('the chances on screen match the tables in the spec and its changes for eve
         ]),
       }));
       const where = `${game.label} × ${count}`;
+      assert.equal(shown.inView, true, `${where}: the chances are in view`);
       assert.equal(shown.jackpot, `1 in ${grouped(game.combinations / count)}`, `${where} jackpot`);
       assert.equal(shown.percent, spec.anyPrize[game.label][count - 1], `${where} any prize`);
       const exact = await page.evaluate(([gameId, k]) => anyPrizeChance(GAMES.find(g => g.id === gameId), k), [id, count]);
