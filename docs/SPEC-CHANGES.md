@@ -73,13 +73,28 @@ On each press the page:
 
 | Tickets in the set | Sets the model compares |
 | --- | --- |
-| 1 | 8 |
-| 2 | 4 |
-| 3 | 2 |
-| 4 | 2 |
+| 1 | 32 |
+| 2 | 16 |
+| 3 | 8 |
+| 4 | 4 |
 | 5 | 1 |
 
-That is about eight tickets’ worth of sets per press. Fewer sets are compared for more tickets because a large set uses most of the numbers and leaves little to choose, and because making one takes longer. The page still has to answer within 50 ms. With five tickets one set is made and nothing is compared: judged by draws the model did not learn from, comparing sets of five lowered how much their numbers are played by only 1 to 2 points in 100, and on 6/42 a set of five is the slowest thing the generator makes. The page says so in that case instead of naming the model.
+The first version compared 8, 4, 2, 2 and 1. Leo agreed to the larger numbers on 28 December 2026, after seeing what more sets gain and what they cost. For one 6/42 ticket:
+
+| Sets compared | How much its numbers are played, where any random ticket is 100 | Share of all the numbers shown that are the six commonest |
+| --- | --- | --- |
+| 1, the four rules alone | 94 | 22% |
+| 8 | 87 | 34% |
+| 32 | 83 | 41% |
+| 128 | 79 | 48% |
+
+The middle column is judged by draws the model did not learn from. For tickets made with no rules and no model the last column would be 14%. Comparing more sets keeps lowering the middle column, but the page then shows nearly the same numbers on every press, and the people using it would end up sharing prizes with each other. 32 takes most of the gain and keeps the picks varied.
+
+Fewer sets are compared for more tickets because a large set uses most of the numbers and leaves little to choose, and because making one takes longer. On 6/42 the middle column is 88 for 16 sets of two, 91 for 8 sets of three and 93 for 4 sets of four.
+
+The page still has to answer within 50 ms. Pressed one at a time, the slowest of 8,000 single-ticket presses took 7 ms, where the first version took 3 ms. A script that fires thousands of presses without a pause is different: the browser has four times as many used random numbers to clear away, and about one press in 400 takes 20 to 30 ms. The slowest press of all is still a single set of five on 6/42, which the model does not touch.
+
+With five tickets one set is made and nothing is compared: judged by draws the model did not learn from, comparing sets of five lowered how much their numbers are played by only 1 to 2 points in 100, and on 6/42 a set of five is the slowest thing the generator makes. The page says so in that case instead of naming the model.
 
 One sentence of the spec no longer holds for the page: “Every allowed combination is equally likely to be generated.” It still holds for `generateLines`, and the acceptance test over 400,000 tickets still runs against `generateLines`. The page now leans toward sets that fewer people play. It stays random on purpose: if the page always showed the same least-played numbers, everyone using it would be playing them.
 

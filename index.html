@@ -322,7 +322,7 @@ footer p { max-width: 30rem; margin: 0 auto; }
           <p class="legend" aria-hidden="true"><span class="yours"><i></i>your numbers</span><span><i></i>other numbers</span><span class="average"><i></i>average</span></p>
           <p id="chart-summary" class="note"></p>
         </figure>
-        <p>Each time you press Generate, your device makes up to 8 random sets and the model keeps the one fewer people play.</p>
+        <p>Each time you press Generate, your device makes up to 32 random sets and the model keeps the one fewer people play.</p>
         <p id="model-check"></p>
         <p>The model cannot tell which numbers will be drawn. No model can.</p>
         <h3>The four rules</h3>
@@ -451,12 +451,13 @@ function matchChance(game, m) {
 // weights[n - 1] above 0: number n is played more than average. Below 0: less.
 // It describes what people play. It says nothing about which numbers get drawn.
 const MODEL = {"draws":642,"weights":[0.13,0.064,0.292,0.195,0.336,0.268,0.349,0.38,0.461,0.35,0.36,0.442,0.218,0.135,0.261,0.12,0.194,0.243,0.368,0.158,0.169,0.187,0.133,0.217,0.256,0.144,0.256,0.276,0.218,0.149,-0.023,-0.344,-0.169,-0.253,-0.193,-0.303,-0.177,-0.301,-0.3,-0.248,-0.271,-0.028,-0.359,-0.25,-0.079,-0.397,-0.323,-0.36,-0.327,-0.38,-0.476,-0.346,-0.439,-0.356,-0.139,-0.125,-0.32,-0.047],"check":{"trainedOn":449,"testedOn":193,"trainedTo":"2026-09-20","correlation":-0.68,"leastPlayedThird":1.49,"mostPlayedThird":0.67,"halvesAgree":0.96}};
-const CANDIDATE_TICKETS = 8;
 
-// How many random sets to compare: about eight tickets' worth. Five tickets get one set and no
-// comparison, because a set that size leaves little to choose from and is the slowest to make.
+// Sets compared, by tickets in a set. More would show the same few numbers on every press.
+// Five tickets get no comparison: one set uses most of the numbers and is the slowest to make.
+const SETS_COMPARED = [32, 16, 8, 4, 1];
+
 function candidateCount(count) {
-  return Math.max(1, Math.floor(CANDIDATE_TICKETS / count));
+  return SETS_COMPARED[count - 1];
 }
 
 // Lower means fewer people play these numbers.

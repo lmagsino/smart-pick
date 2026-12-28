@@ -12,8 +12,11 @@ const { loadDraws, train, build, pageModel, report } = require('../model/train')
 const NUMBERS = 58;
 const BIRTHDAY_MAX = 31;
 const POOL_TOLERANCE = 0.002;
-const SETS_PER_CASE = 2_000;
-const TICKETS_PER_GAME = 20_000;
+// Node's test runner records every getRandomValues call a test makes until the test yields, and
+// dies with "Map maximum size exceeded" past about 16.7 million. So the heavy tests run one subtest
+// per case, and these sizes keep each case far below that.
+const SETS_PER_CASE = 1_000;
+const TICKETS_PER_GAME = 5_000;
 const GAME_MAX = { '6/42': 42, '6/45': 45, '6/49': 49, '6/55': 55, '6/58': 58 };
 
 const saved = JSON.parse(fs.readFileSync(path.join(ROOT, 'model', 'weights.json'), 'utf8'));
@@ -162,25 +165,27 @@ test('the play rate of a game\'s numbers averages exactly 1', () => {
 });
 
 // The fair comparison: weights learned from half the draws choose, weights from the other half judge.
-test('tickets the model keeps are played less than plain random tickets, judged by draws it did not learn from', () => {
+test('tickets the model keeps are played less than plain random tickets, judged by draws it did not learn from', async t => {
   const draws = loadDraws();
   const chooser = train(draws.filter((_, i) => i % 2 === 0));
   const judge = train(draws.filter((_, i) => i % 2 === 1));
   const model = loadModel({ chooser }, 'MODEL.weights = chooser;');
   for (const game of model.GAMES) {
-    const base = mean(judge.slice(0, game.max).map(Math.exp));
-    const rate = line => mean(line.map(n => Math.exp(judge[n - 1]) / base));
-    const pool = Array.from({ length: game.max }, (_, i) => i + 1);
-    let plain = 0, rules = 0, kept = 0;
-    for (let i = 0; i < TICKETS_PER_GAME; i++) {
-      plain += rate(model.drawLine(pool));
-      rules += rate(model.generateLines(game, 1)[0]);
-      kept += rate(model.pickLeastPlayed(game, 1)[0]);
-    }
-    const [a, b, c] = [plain, rules, kept].map(sum => (sum / TICKETS_PER_GAME) * 100);
-    console.log(`  ${game.label}, average number = 100: any random ticket ${a.toFixed(0)}, with the four rules ${b.toFixed(0)}, kept by the model ${c.toFixed(0)}`);
-    assert.ok(Math.abs(a - 100) < 1.5, `${game.label}: plain tickets sit at the average (${a})`);
-    assert.ok(b < a - 2, `${game.label}: the rules lower it (${b})`);
-    assert.ok(c < b - 4, `${game.label}: the model lowers it further (${c})`);
+    await t.test(game.label, () => {
+      const base = mean(judge.slice(0, game.max).map(Math.exp));
+      const rate = line => mean(line.map(n => Math.exp(judge[n - 1]) / base));
+      const pool = Array.from({ length: game.max }, (_, i) => i + 1);
+      let plain = 0, rules = 0, kept = 0;
+      for (let i = 0; i < TICKETS_PER_GAME; i++) {
+        plain += rate(model.drawLine(pool));
+        rules += rate(model.generateLines(game, 1)[0]);
+        kept += rate(model.pickLeastPlayed(game, 1)[0]);
+      }
+      const [a, b, c] = [plain, rules, kept].map(sum => (sum / TICKETS_PER_GAME) * 100);
+      console.log(`  ${game.label}, average number = 100: any random ticket ${a.toFixed(0)}, with the four rules ${b.toFixed(0)}, kept by the model ${c.toFixed(0)}`);
+      assert.ok(Math.abs(a - 100) < 1.5, `${game.label}: plain tickets sit at the average (${a})`);
+      assert.ok(b < a - 2, `${game.label}: the rules lower it (${b})`);
+      assert.ok(c < b - 4, `${game.label}: the model lowers it further (${c})`);
+    });
   }
 });

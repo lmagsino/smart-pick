@@ -786,7 +786,7 @@ test(`the site is named ${SITE_NAME} and its model line is on the first screen`,
   for (const game of spec.games) assert.ok(description.includes(game.name), `the description names ${game.name}`);
   assert.doesNotMatch(`${title} ${help} ${description}`, /PCSO|Philippine/i, 'the games are named, the agency and the country are not');
   assert.equal(await page.isVisible('#pick-note'), true, 'shown without opening anything');
-  assert.match(await text(page, '#pick-note'), /The AI model compared 8 random tickets and kept the one fewer people play\./);
+  assert.ok((await text(page, '#pick-note')).includes(`The AI model compared ${spec.candidates[1]} random tickets and kept the one fewer people play.`), 'the model line says how many tickets it compared');
 }));
 
 test('the line under the tickets describes the set that is on screen', async t => {
@@ -847,6 +847,12 @@ test('“How it works” explains the model with the trained model’s own figur
   assert.ok(how.includes(`It was then tested on ${CHECK.testedOn} later draws it had never seen. When the numbers it rated least played came up, a 4-match prize was about ${more}% bigger than usual. When its most played came up, it was about ${less}% smaller.`), 'how it was checked');
   assert.ok(how.includes('The model cannot tell which numbers will be drawn. No model can.'), 'what it cannot do');
   assert.ok(how.includes('AI also wrote the code for this tool.'));
+}));
+
+test('“How it works” gives the largest number of sets the page compares', () => withPage({}, async ({ page }) => {
+  await page.click('#how summary');
+  const most = Math.max(...Object.values(spec.candidates));
+  assert.ok((await text(page, '#how')).includes(`Each time you press Generate, your device makes up to ${most} random sets and the model keeps the one fewer people play.`));
 }));
 
 test('the chart in “How it works” is the model’s own figures, with the numbers on screen marked', async t => {

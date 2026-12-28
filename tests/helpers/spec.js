@@ -64,7 +64,7 @@ const allowed = Object.fromEntries([
   ...table(CHANGES, 'Added button', 'Game').map(row => [row[0], number(row[5])]),
 ]);
 
-// { 1: 8, 2: 4, 3: 2, 4: 2, 5: 2 }: how many random sets the model compares
+// { 1: 32, 2: 16, 3: 8, 4: 4, 5: 1 }: how many random sets the model compares
 const candidates = Object.fromEntries(table(CHANGES, 'Tickets in the set').map(([count, sets]) => [number(count), number(sets)]));
 
 const quote = heading => {
