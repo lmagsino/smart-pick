@@ -60,3 +60,24 @@ test('a deploy publishes index.html and nothing else', () => {
     .split('\n').map(line => line.trim()).filter(line => line && !line.startsWith('#'));
   assert.deepEqual(rules, ['/*', '!index.html']);
 });
+
+// "AI" is in the name because AI built the tool. The page must never say or hint that
+// an AI model chooses, studies or forecasts the numbers.
+const AI_CLAIMS = [
+  /\bAI[- ](picked|picks|chosen|chooses|selected|selects|generated|generates|powered|driven|optimi[sz]ed)\b/i,
+  /\b(powered|picked|chosen|selected|generated|analy[sz]ed) by (an? )?AI\b/i,
+  /\b(thinking|analy[sz]ing|learning|calculating|crunching)\b/i,
+  /\b(machine learning|neural|algorithm knows|trained on)\b/i,
+];
+
+test('the page never claims that AI picks or studies the numbers', () => {
+  const page = visibleText(readIndex());
+  for (const claim of AI_CLAIMS) assert.doesNotMatch(page, claim);
+  assert.match(page, /Built with AI\. Your numbers are picked at random on your device, not by an AI model\./);
+});
+
+test('the README never claims that AI picks or studies the numbers', () => {
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  for (const claim of AI_CLAIMS) assert.doesNotMatch(readme, claim);
+});
+

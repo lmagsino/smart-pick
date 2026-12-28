@@ -671,6 +671,8 @@ test('a broken random source shows a short message instead of stale or missing n
       assert.equal((await page.textContent('#result')).trim(), message);
       assert.equal((await page.textContent('#live')).trim(), message);
       assert.equal(await page.locator('#result .ball').count(), 0);
+      assert.equal(await page.isVisible('#why'), false, 'no explanation for numbers that are not there');
+      assert.equal(await page.isVisible('#result-lead'), false);
       await page.click('#copy');
       await page.click(gameButton('6-58'));
       assert.equal((await page.textContent('#jackpot-chance')).trim(), '1 in 40,475,358', 'the chances still show');
@@ -740,4 +742,62 @@ test('accessibility basics: real buttons, a live region, one heading', () => wit
   const state = await readState(page);
   assert.ok(state.live.includes('6/49'), 'the announcement names the game');
   for (const row of state.rows) assert.ok(state.live.includes(row.join(' ')), 'the announcement holds every ticket');
+}));
+
+const SITE_NAME = 'AI Smart Pick';
+const BUILT_NOTE = 'Built with AI. Your numbers are picked at random on your device, not by an AI model.';
+const WHY_PATTERNS = 'No common patterns. No five numbers equally spaced, no four in a row, and no five from one times table.';
+const WHY_NOTE = 'These checks skip patterns that many people play, so a jackpot is less likely to be shared. Every combination has the same chance of being drawn.';
+const HIGH_FROM = 32;
+const text = async (page, selector) => (await page.textContent(selector)).replace(/\s+/g, ' ').trim();
+
+test(`the site is named ${SITE_NAME} and says plainly who picks the numbers`, () => withPage({}, async ({ page }) => {
+  assert.equal(await page.title(), SITE_NAME);
+  assert.equal(await text(page, 'h1'), SITE_NAME);
+  assert.equal(await text(page, '#built-note'), BUILT_NOTE);
+  assert.equal(await page.isVisible('#built-note'), true, 'shown without opening anything');
+  await page.click('#how summary');
+  assert.match(await text(page, '#how'), /AI helped build this tool\. No AI model picks your numbers\./);
+}));
+
+test('“Why this set” describes the tickets that are on screen', async t => {
+  for (const game of spec.games) {
+    for (const count of [1, 2, 5]) {
+      await t.test(`${game.label} × ${count}`, () => withPage({}, async ({ page }) => {
+        const id = idOf(game);
+        if (id !== '6-42') await page.click(gameButton(id));
+        await setCount(page, count);
+        for (let press = 0; press < 5; press++) {
+          await page.click('#generate');
+          const { rows } = await readState(page);
+          const highs = rows.map(row => row.filter(ball => Number(ball) >= HIGH_FROM).length);
+          const [low, high] = [Math.min(...highs), Math.max(...highs)];
+          const different = new Set(rows.flat()).size;
+
+          const noun = count === 1 ? '1 ticket' : `${count} tickets`;
+          assert.equal(await text(page, '#result-lead'), `${noun} picked at random on your device, then checked against four rules.`);
+          const expectedHigh = count === 1
+            ? `High numbers. ${low} of the 6 numbers are ${HIGH_FROM} or higher, past the birthday range of 1 to 31.`
+            : `High numbers. Each ticket has ${low === high ? low : `${low} to ${high}`} numbers that are ${HIGH_FROM} or higher, past the birthday range of 1 to 31.`;
+          assert.equal(await text(page, '#why-high'), expectedHigh);
+          assert.equal(await text(page, '#why-patterns'), WHY_PATTERNS);
+          assert.equal(await page.isVisible('#why-set'), count > 1);
+          if (count > 1) assert.equal(await text(page, '#why-set'), `No repeats. Your ${count} tickets use ${different} different numbers.`);
+          assert.equal(await text(page, '#why-note'), WHY_NOTE);
+          assert.equal(different, count * 6, 'and the claim is true');
+          assert.ok(low >= game.minHigh, 'and the high-number claim meets the rule');
+        }
+      }));
+    }
+  }
+});
+
+test('nothing on the page waits or pretends to think before showing numbers', () => withPage({}, async ({ page }) => {
+  await setCount(page, 5);
+  for (const selector of ['#result-lead', '#why', '#result .ticket']) {
+    const delay = await page.$eval(selector, el => getComputedStyle(el).animationDelay + ' ' + getComputedStyle(el).transitionDelay);
+    assert.match(delay, /^0s 0s$/, `${selector} starts at once`);
+  }
+  const source = readIndex();
+  assert.doesNotMatch(source, /setTimeout|setInterval|requestAnimationFrame/, 'no timers: the result is written in the click itself');
 }));
