@@ -412,7 +412,27 @@ function matchChance(game, m) {
   const oneIn = chance => `1 in ${grouped(1 / chance)}`;
   const peso = amount => `₱${grouped(amount)}`;
 
+  const STORAGE_KEY = "smart-pick";
   const state = { game: GAMES[0], count: 1, lines: [] };
+
+  function loadSettings() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      const game = GAMES.find(g => g.id === saved.game);
+      if (game) state.game = game;
+      if (Number.isInteger(saved.count) && saved.count >= 1 && saved.count <= MAX_LINES) state.count = saved.count;
+    } catch (error) {
+      // Storage blocked, empty or unreadable: a first visit, 6/42 with 1 ticket.
+    }
+  }
+
+  function saveSettings() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ game: state.game.id, count: state.count }));
+    } catch (error) {
+      // Storage blocked or full: the page works the same, it just won't remember.
+    }
+  }
 
   function buildGameButtons() {
     for (const game of GAMES) {
@@ -431,6 +451,7 @@ function matchChance(game, m) {
       button.addEventListener("click", () => {
         if (state.game === game) return;
         state.game = game;
+        saveSettings();
         generate();
       });
       $("games").append(button);
@@ -441,6 +462,7 @@ function matchChance(game, m) {
     const next = state.count + change;
     if (next < 1 || next > MAX_LINES) return;
     state.count = next;
+    saveSettings();
     generate();
   }
 
@@ -537,6 +559,7 @@ function matchChance(game, m) {
     writing.then(() => report("Copied"), () => report("Couldn’t copy. Please copy the numbers by hand."));
   }
 
+  loadSettings();
   buildGameButtons();
   $("copy").addEventListener("click", copyNumbers);
   $("fewer").addEventListener("click", () => step(-1));
