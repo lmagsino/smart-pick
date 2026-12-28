@@ -773,8 +773,13 @@ function expectedFigure(game, rows) {
 }
 
 test(`the site is named ${SITE_NAME} and its model line is on the first screen`, () => withPage({}, async ({ page }) => {
-  assert.equal(await page.title(), SITE_NAME);
+  const [first, last] = [spec.games[0], spec.games.at(-1)];
+  assert.equal(await page.title(), `${SITE_NAME}: unofficial number picker for PCSO lotto ${first.label} to ${last.label}`);
   assert.equal(await text(page, 'h1'), SITE_NAME);
+  assert.match(await text(page, '.intro p'), /PCSO lotto/, 'the help line says which games it is for');
+  const description = await page.getAttribute('meta[name="description"]', 'content');
+  assert.match(description, /^Unofficial /);
+  for (const game of spec.games) assert.ok(description.includes(game.name), `the description names ${game.name}`);
   assert.equal(await page.isVisible('#pick-note'), true, 'shown without opening anything');
   assert.match(await text(page, '#pick-note'), /The AI model compared 8 random tickets and kept the one fewer people play\./);
 }));
