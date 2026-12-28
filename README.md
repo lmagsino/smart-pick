@@ -1,6 +1,6 @@
 # AI Smart Pick
 
-A one-page lotto number picker for four Philippine games: 6/42, 6/49, 6/55 and 6/58. Choose a game, choose 1 to 5 tickets, press Generate.
+A one-page lotto number picker for five Philippine games: 6/42, 6/45, 6/49, 6/55 and 6/58. Choose a game, choose 1 to 5 tickets, press Generate. A small trained model keeps the numbers that fewer people play.
 
 **Try it: https://smart-pick-flax.vercel.app**
 
@@ -8,58 +8,108 @@ A one-page lotto number picker for four Philippine games: 6/42, 6/49, 6/55 and 6
 
 It is an unofficial helper for people who can't decide what numbers to play. It is not connected to PCSO.
 
-## Why "AI"?
+## What the AI does
 
-AI built this tool: the page, the tests and this README were written with Claude Code from a written spec. The first tested version took under an hour.
+After every draw, PCSO publishes how many tickets won each prize. When a draw has many winners, its numbers are ones that many people play. A small machine-learning model went through 642 draws from 2026 and learned, for each number from 1 to 58, how much more or less than average it is played.
 
-AI does **not** pick your numbers. They come from your device's secure random generator and are then checked against four fixed rules. No model runs when you press Generate, and nothing you do on the page leaves your device.
+<img src="docs/screenshots/model-chart.png" alt="Bar chart of how much each 6/58 number is played: numbers 1 to 31 sit above the average line, numbers from 32 up sit below it" width="560">
 
-## What it does
+When you press Generate:
 
-- Shows the true jackpot odds for each game.
-- Skips number patterns that many people play, so a jackpot is less likely to be shared.
-- Makes sets of tickets that share no numbers, which slightly raises the chance of at least one prize.
-- Explains each set under the result ("Why this set"), with figures counted from the tickets on screen.
-- Shows the chances for the set: jackpot, any prize, and 3, 4 or 5 matches.
-- Copies the numbers as text, one ticket per line, like `07-18-33-34-46-58`.
-- Remembers the last game and ticket count on the device.
-- Works on a phone and a desktop, in light and dark themes, and with the keyboard alone.
+1. Your device makes up to 8 random sets of tickets. Every ticket passes the four rules below.
+2. The model adds up how much each set's numbers are played.
+3. The page shows the set that fewer people play, and says how it compares with the average.
+
+This matters because the jackpot and the prizes for 4 and 5 matches are shared among the tickets that win them. Fewer winners means more for each.
+
+### Does the model work?
+
+It was trained on the first 449 draws and tested on the 193 after them, which it had never seen.
+
+| In those later draws | A 4-match winner got |
+| --- | --- |
+| The third whose numbers the model rated least played | about 49% more than usual |
+| The third it rated most played | about 33% less than usual |
+
+How much it moves a single ticket, judged by draws the model did not learn from. The average number in each game is 100, and lower means fewer people play the ticket's numbers:
+
+| Game | Any random ticket | After the four rules | After the model |
+| --- | --- | --- | --- |
+| 6/42 | 100 | about 94 | about 87 |
+| 6/45 | 100 | about 95 | about 87 |
+| 6/49 | 100 | about 96 | about 86 |
+| 6/55 | 100 | about 93 | about 84 |
+| 6/58 | 100 | about 94 | about 85 |
+
+Two more checks run with the tests:
+
+- **Shuffle test.** With the winner counts shuffled between draws, the same method finds nothing. So it is reading a real pattern, not noise.
+- **Birthdays.** Nobody told the model about birthdays. From the winner counts alone it learned that 1 to 31 are played more than 32 and up.
+
+### What the model is, exactly
+
+One weight per number, 58 in all, fitted by ridge regression. That is machine learning at its smallest, and it is small on purpose. Richer versions were tried (pairs in a row, repeated last digits, number bands, separate weights for the larger games) and none did noticeably more on draws it had not seen.
+
+AI also wrote the code. The page, the training script, the tests and this README were written with Claude Code from a written spec. The first tested version took under an hour. The model, the fifth game and the simpler screen followed the same day.
 
 ## What it cannot do
 
-**No combination is more likely to win than any other.** Every combination has the same chance of being drawn, and AI Smart Pick cannot change that.
+**No combination is more likely to win than any other.** Every combination has the same chance of being drawn. The model cannot change that, and it cannot tell which numbers will be drawn. No model can.
 
-What the rules change is who you would share with. A jackpot is divided equally among the tickets that match all six numbers, so a combination that few people play is worth more if it comes up.
+What it changes is who you would share a prize with.
 
-It also does not use past results, check a ticket against results, sell tickets, or show jackpot amounts and draw dates. Prize amounts are as listed by PCSO in 2026 and can change.
+Limits worth knowing:
+
+- The effect is measured at 4 matches. It is weaker at 5 matches and cannot be measured for the jackpot, where winners are too rare.
+- "Played about 15% less than average" is the model's estimate. PCSO does not publish which numbers people choose.
+- The model has less than one year of draws. Habits can change.
+- With 5 tickets a set uses most of the numbers, so the model does not choose, and the page says so.
+- The page stays random on purpose. If it always showed the same least-played numbers, everyone using it would be playing them.
+
+It also does not check a ticket against results, sell tickets, or show jackpot amounts and draw dates.
+
+## Prizes
+
+Since 1 February 2026 only the 3-match prize is a fixed amount. The 4-match and 5-match prizes are each a fixed pool, divided equally among the tickets that win it. The page shows a typical share with the word "about".
+
+| Game | 3 matches | 4 matches, pool | 5 matches, pool | 4 matches, typical share | 5 matches, typical share |
+| --- | --- | --- | --- | --- | --- |
+| 6/42 | ₱20 | ₱1,000,000 | ₱1,100,000 | about ₱820 | about ₱48,000 |
+| 6/45 | ₱30 | ₱1,100,000 | ₱1,200,000 | about ₱1,100 | about ₱57,000 |
+| 6/49 | ₱50 | ₱1,200,000 | ₱1,300,000 | about ₱1,600 | about ₱110,000 |
+| 6/55 | ₱60 | ₱1,300,000 | ₱1,400,000 | about ₱2,500 | about ₱180,000 |
+| 6/58 | ₱100 | ₱1,400,000 | ₱1,500,000 | about ₱2,500 | about ₱190,000 |
+
+A typical share is the middle amount a winner got over the 2026 draws in `model/draws.csv`. Check PCSO for current amounts.
 
 ## The four rules
 
-A ticket is shown only if it passes all four.
+Every ticket passes all four, before the model sees it.
 
 | Rule | A ticket is skipped when | Why |
 | --- | --- | --- |
-| High numbers | Too few numbers are 32 or higher (fewer than 2 on 6/42 and 6/49, fewer than 3 on 6/55 and 6/58) | Birthdays crowd the numbers 1 to 31 |
+| High numbers | Too few numbers are 32 or higher (fewer than 2 on 6/42, 6/45 and 6/49, fewer than 3 on 6/55 and 6/58) | Birthdays crowd the numbers 1 to 31 |
 | No sequences | Five of the six numbers are equally spaced, such as 5, 10, 15, 20, 25 | Counting sequences are among the most played combinations |
 | No long runs | Four or more numbers are in a row, such as 33, 34, 35, 36 | Runs are a common pattern pick |
 | No times tables | Five or more numbers are multiples of the same number, 5 or higher | Multiples of one number are a common pattern pick |
 
-Tickets made together also share no numbers. The rules keep between 50% and 73% of all combinations, depending on the game. The full reasoning, the numbers and the sources are in [`docs/SPEC.md`](docs/SPEC.md).
+Tickets made together also share no numbers, which slightly raises the chance of at least one prize. The rules keep between 50% and 73% of all combinations, depending on the game.
 
 ## How it is built
 
-- **One file.** [`index.html`](index.html) holds the markup, the styles and the JavaScript. No framework, no build step, no backend, and no network requests after the page loads.
+- **One file.** [`index.html`](index.html) holds the markup, the styles, the JavaScript and the model. No framework, no build step, no backend, and no network requests after the page loads.
+- **The model runs on your device.** It is 58 numbers and five short functions inside that file. Nothing is sent anywhere.
 - **Fair randomness.** Numbers come from `crypto.getRandomValues`, with no modulo bias. `Math.random` is never used.
 - **Private.** No analytics, ads, cookies or accounts. The only thing saved is your last game and ticket count, on your own device.
-- **Tested against the spec.** The tests read the script inside `index.html` and the expected values in `docs/SPEC.md`, so they test the code that ships, not a copy.
+- **Tested against the spec.** The tests read the scripts inside `index.html` and the expected values in the two spec files, so they test the code that ships, not a copy.
 
 ## Run it yourself
 
-Open `index.html` in a browser. That file is the whole site; it needs no install and no server.
+Open `index.html` in a browser. That file is the whole site. It needs no install and no server.
 
 ## Run the tests
 
-The tests need Node 22 or newer. Playwright is a test-only dependency; the site does not use it.
+The tests need Node 22 or newer. Playwright is a test-only dependency. The site does not use it.
 
 ```sh
 npm install
@@ -69,24 +119,37 @@ npm test
 
 | Command | What it runs |
 | --- | --- |
-| `npm test` | Everything, in about 45 seconds |
-| `npm run test:logic` | The rules, the generator and the wording checks |
+| `npm test` | Everything, in about 80 seconds |
+| `npm run test:logic` | The rules, the generator, the model and the wording checks |
 | `npm run test:browser` | The real page in Chromium: layout, keyboard, clipboard, storage, speed, contrast |
 | `npm run screenshots` | Phone and desktop screenshots, light and dark, saved to `docs/screenshots/` |
 
-One test is statistical (400,000 random tickets) and can fail by chance about once in 2,000 runs. Run it again if it does.
+One test is statistical (400,000 random tickets) and can fail by chance about once in 2,000 runs. Run it again if it does. The speed test needs a quiet computer: it fails if anything else is keeping the processor busy.
+
+## Retrain the model
+
+```sh
+npm run collect   # add new draws to model/draws.csv
+npm run train     # learn the weights again and write them into index.html
+npm test
+```
+
+`collect` reads the daily result pages of The Summit Express, a news site that republishes PCSO's results, one page every 1.5 seconds. PCSO's own website refuses automated requests. Winner counts for 3, 4 and 5 matches exist only from February 2026, when those prizes became shared.
 
 ## What is in the repo
 
 | Path | What it is |
 | --- | --- |
-| `index.html` | The site |
-| `docs/SPEC.md` | The spec the site was built from, kept word for word |
+| `index.html` | The site, model included |
+| `model/draws.csv` | 684 draws from February to December 2026: numbers drawn and winners at each prize level |
+| `model/train.js` | Learns the weights and checks them on draws held back |
+| `model/collect.js` | Gathers new draws |
+| `model/weights.json` | What the training produced |
+| `docs/SPEC.md` | The spec the site was first built from, kept word for word |
+| `docs/SPEC-CHANGES.md` | Every place the site now differs from that spec, and why |
 | `docs/screenshots/` | Screenshots taken by the test tooling |
-| `tests/` | Logic, wording and browser tests |
+| `tests/` | Logic, model, wording and browser tests |
 | `CLAUDE.md` | The working rules given to the AI coding assistant |
-
-`docs/SPEC.md` uses the project's first name, Smart Pick. Two things were added after it was written: the name AI Smart Pick and the "Why this set" explanation.
 
 ## Play responsibly
 
