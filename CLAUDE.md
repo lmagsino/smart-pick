@@ -13,11 +13,11 @@ Leo's personal project: a one-page lotto number generator. The spec is `docs/SPE
 
 ## The model
 
-- "AI" is a small trained model: one weight per number, learned by `model/train.js` from the winner counts in `model/draws.csv`. It rates how much numbers are played. The page makes several random sets with the spec's `generateLines`, unchanged, and shows the one the model rates least played.
+- "AI" is a small trained model: one weight per number, learned by `model/train.js` from the winner counts in `model/draws.csv`. It rates how much numbers are played. The page makes several random sets with `generateLines` and shows the one the model rates least played.
 - It cannot tell which numbers will be drawn, and the site must never say or hint that it can. No "more likely to be drawn", no forecasting words, no delay or effect that makes the model look busy. The tests enforce this.
 - Every figure the site shows about the model comes from the trained model itself. After new draws: `npm run collect`, `npm run train`, `npm test`. `train` rewrites `model/weights.json` and the `const MODEL` line in `index.html`. Never edit either by hand.
 - Downloaded result pages stay in the git-ignored `tmp/pages/`. Only the draw table is committed.
-- Known and not fixed, because the generator is the spec's reference code: on 6/42 with 5 tickets, `generateLines` sometimes has to start over many times and a press can take longer than the spec's 50 ms. Leo has been told. Don't change the generator without his go-ahead.
+- `generateLines` is the spec's reference code plus one check, added on 28 Dec 2026 (section 9 of `docs/SPEC-CHANGES.md`): it gives up a set at once when the numbers from 32 up cannot cover the tickets still to make. Leo answered "yes" to a message that asked about a deploy and about this change together, and Claude read it as covering both, so confirm with him if he questions it. The check must never change which sets come out. A shortcut that never restarts a set does change them, and `tests/logic.test.js` catches it. Don't change the generator further without his go-ahead.
 - The page compares 32, 16, 8, 4 and 1 sets for 1 to 5 tickets (`SETS_COMPARED` in `index.html`, the table in section 5 of `docs/SPEC-CHANGES.md`). Leo chose these on 28 Dec 2026 after seeing what more sets gain and cost. Don't raise them without asking him: more sets show the same few numbers on every press.
 - Leo said no on 28 Dec 2026 to a line that says what a ticket is worth on average. Don't add one.
 
