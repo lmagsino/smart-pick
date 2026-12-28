@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Pick</title>
+</head>
+<body>
+
+<!-- Logic: the reference code from docs/SPEC.md, unchanged. Pure functions, no screen code. -->
+<script id="logic">
+const GAMES = [
+  { id: "6-42", label: "6/42", name: "Lotto 6/42", max: 42, minHigh: 2, prizes: { 3: 20, 4: 800, 5: 24000 } },
+  { id: "6-49", label: "6/49", name: "Super Lotto 6/49", max: 49, minHigh: 2, prizes: { 3: 50, 4: 1200, 5: 50000 } },
+  { id: "6-55", label: "6/55", name: "Grand Lotto 6/55", max: 55, minHigh: 3, prizes: { 3: 60, 4: 1500, 5: 100000 } },
+  { id: "6-58", label: "6/58", name: "Ultra Lotto 6/58", max: 58, minHigh: 3, prizes: { 3: 100, 4: 2000, 5: 120000 } },
+];
+const PICK = 6, HIGH_FROM = 32, MAX_LINES = 5;
+
+// Number of ways to choose k from n.
+function comb(n, k) {
+  if (k < 0 || k > n) return 0;
+  let r = 1;
+  for (let i = 1; i <= k; i++) r = (r * (n - k + i)) / i;
+  return Math.round(r);
+}
+
+// Fair random whole number from 0 to n-1 (no modulo bias).
+function randomInt(n) {
+  const limit = Math.floor(0x100000000 / n) * n;
+  const buf = new Uint32Array(1);
+  do { crypto.getRandomValues(buf); } while (buf[0] >= limit);
+  return buf[0] % n;
+}
+
+// Six different numbers from pool, sorted low to high.
+function drawLine(pool) {
+  const p = pool.slice();
+  for (let i = 0; i < PICK; i++) {
+    const j = i + randomInt(p.length - i);
+    [p[i], p[j]] = [p[j], p[i]];
+  }
+  return p.slice(0, PICK).sort((a, b) => a - b);
+}
+
+// line must be sorted low to high.
+function passesRules(line, game) {
+  // R1: enough numbers from 32 up
+  if (line.filter(x => x >= HIGH_FROM).length < game.minHigh) return false;
+  // R2: no five of the six equally spaced
+  for (let skip = 0; skip < PICK; skip++) {
+    const s = line.filter((_, i) => i !== skip);
+    const step = s[1] - s[0];
+    if (s.every((x, i) => i === 0 || x - s[i - 1] === step)) return false;
+  }
+  // R3: no four numbers in a row
+  let run = 1;
+  for (let i = 1; i < PICK; i++) {
+    run = line[i] === line[i - 1] + 1 ? run + 1 : 1;
+    if (run >= 4) return false;
+  }
+  // R4: no five multiples of the same number (5 or higher)
+  for (let k = 5; k * 5 <= game.max; k++) {
+    if (line.filter(x => x % k === 0).length >= 5) return false;
+  }
+  return true;
+}
+
+// count tickets that pass the rules and share no numbers with each other.
+function generateLines(game, count) {
+  const all = Array.from({ length: game.max }, (_, i) => i + 1);
+  for (let attempt = 0; attempt < 1000; attempt++) {
+    const used = new Set();
+    const lines = [];
+    while (lines.length < count) {
+      const pool = all.filter(x => !used.has(x));
+      let line = null;
+      for (let t = 0; t < 200 && !line; t++) {
+        const c = drawLine(pool);
+        if (passesRules(c, game)) line = c;
+      }
+      if (!line) break; // dead end: start the whole set again
+      line.forEach(x => used.add(x));
+      lines.push(line);
+    }
+    if (lines.length === count) return lines;
+  }
+  throw new Error("Could not generate tickets");
+}
+
+// Exact chance that at least one of count no-overlap tickets matches 3 or more.
+function anyPrizeChance(game, count) {
+  const total = comb(game.max, PICK);
+  const rest = game.max - PICK * count;
+  let miss = 0;
+  (function walk(i, used, ways) {
+    if (i === count) { miss += ways * comb(rest, PICK - used); return; }
+    for (let a = 0; a <= 2 && used + a <= PICK; a++) walk(i + 1, used + a, ways * comb(PICK, a));
+  })(0, 0, 1);
+  return 1 - miss / total;
+}
+
+// Chance that one ticket matches exactly m numbers.
+function matchChance(game, m) {
+  return (comb(PICK, m) * comb(game.max - PICK, PICK - m)) / comb(game.max, PICK);
+}
+</script>
+
+</body>
+</html>
