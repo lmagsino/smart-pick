@@ -43,5 +43,17 @@ const SHOTS = {
       }
     }
   }
+
+  // The chart on its own, for the README.
+  const context = await browser.newContext({ viewport: { width: 760, height: 900 }, colorScheme: 'light', deviceScaleFactor: 2 });
+  const page = await context.newPage();
+  await page.goto(pathToFileURL(INDEX).href);
+  await page.click('#games button[data-game="6-58"]');
+  await page.click('#how summary');
+  await page.waitForTimeout(300);
+  await page.locator('.chart').screenshot({ path: path.join(OUT, 'model-chart.png') });
+  console.log('docs/screenshots/model-chart.png');
+  await context.close();
+
   await browser.close();
 })();
