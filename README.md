@@ -121,7 +121,7 @@ npm test
 
 | Command | What it runs |
 | --- | --- |
-| `npm test` | Everything, in about 80 seconds |
+| `npm test` | Everything, in about a minute and a half |
 | `npm run test:logic` | The rules, the generator, the model and the wording checks |
 | `npm run test:browser` | The real page in Chromium: layout, keyboard, clipboard, storage, speed, contrast |
 | `npm run screenshots` | Phone and desktop screenshots, saved to `docs/screenshots/` |
