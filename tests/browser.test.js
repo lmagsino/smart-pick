@@ -611,6 +611,37 @@ test('text meets AA colour contrast in light and dark', async t => {
   }
 });
 
+test('control outlines meet 3:1 contrast against the card in light and dark', async t => {
+  for (const colorScheme of ['light', 'dark']) {
+    await t.test(colorScheme, () => withPage({ colorScheme }, async ({ page }) => {
+      await tap(page, '#more');
+      const edges = await page.evaluate(() => {
+        const rgb = color => color.match(/[\d.]+/g).map(Number);
+        const luminance = color => {
+          const [r, g, b] = rgb(color).slice(0, 3).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const solid = color => (rgb(color)[3] ?? 1) === 1;
+        const surround = el => {
+          for (let node = el.parentElement; node; node = node.parentElement) {
+            const color = getComputedStyle(node).backgroundColor;
+            if (solid(color)) return color;
+          }
+        };
+        const controls = [...document.querySelectorAll('#games button, #fewer, #more, #generate, #copy')];
+        return controls.filter(el => el.getAttribute('aria-disabled') !== 'true').map(el => {
+          const style = getComputedStyle(el);
+          const edge = parseFloat(style.borderTopWidth) > 0 ? style.borderTopColor : style.backgroundColor;
+          const [a, b] = [luminance(edge), luminance(surround(el))].sort((x, y) => y - x);
+          return { name: el.id || el.dataset.game, ratio: (a + 0.05) / (b + 0.05) };
+        });
+      });
+      assert.equal(edges.length, 8);
+      for (const edge of edges) assert.ok(edge.ratio >= 3, `${edge.name}: ${edge.ratio.toFixed(2)}:1`);
+    }));
+  }
+});
+
 test('the reduced-motion setting is respected', async t => {
   const motion = page => page.evaluate(() => {
     document.querySelector('#generate').click();

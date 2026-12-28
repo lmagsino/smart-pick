@@ -16,6 +16,7 @@
   --text: #1d2925;
   --muted: #4f5c56;
   --line: #d8d2c4;
+  --control-line: #7d8d85;
   --accent: #1d6b59;
   --on-accent: #ffffff;
   --on-accent-muted: #dff0ea;
@@ -31,6 +32,7 @@
     --text: #e8eee9;
     --muted: #a6b3ac;
     --line: #35423d;
+    --control-line: #6f8078;
     --accent: #7fd1b9;
     --on-accent: #0e1d18;
     --on-accent-muted: #17352c;
@@ -99,7 +101,7 @@ h1 {
   padding: 10px 12px;
   text-align: left;
   background: var(--bg);
-  border: 1.5px solid var(--line);
+  border: 1.5px solid var(--control-line);
   border-radius: 14px;
 }
 .game-label { font-family: var(--rounded); font-size: 1.25rem; line-height: 1.2; font-weight: 800; }
@@ -119,13 +121,13 @@ h1 {
   height: 44px;
   padding: 0;
   background: var(--bg);
-  border: 1.5px solid var(--line);
+  border: 1.5px solid var(--control-line);
   border-radius: 50%;
   font-size: 1.375rem;
   line-height: 1;
   font-weight: 700;
 }
-.stepper button[aria-disabled="true"] { color: var(--line); cursor: default; }
+.stepper button[aria-disabled="true"] { color: var(--line); border-color: var(--line); cursor: default; }
 #count { min-width: 2.25rem; text-align: center; font-family: var(--rounded); font-size: 1.25rem; font-weight: 800; }
 
 #generate {
