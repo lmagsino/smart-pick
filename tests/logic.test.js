@@ -1,6 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { loadLogic, logicSource, readIndex } = require('./helpers/page-source');
+const fs = require('node:fs');
+const path = require('node:path');
+const { ROOT, loadLogic, logicSource, readIndex } = require('./helpers/page-source');
 const { brokenRules, setProblems } = require('./helpers/rules-oracle');
 const spec = require('./helpers/spec');
 
@@ -13,25 +15,53 @@ const gameFor = (logic, label) => logic.GAMES.find(game => game.label === label)
 const oneIn = chance => `1 in ${Math.round(1 / chance).toLocaleString('en-US')}`;
 const percent = chance => `${(chance * 100).toFixed(2)}%`;
 
-test('comb(42,6), comb(49,6), comb(55,6) and comb(58,6)', () => {
+test('comb(42,6), comb(45,6), comb(49,6), comb(55,6) and comb(58,6)', () => {
   const { comb } = loadLogic();
   assert.equal(comb(42, 6), 5_245_786);
+  assert.equal(comb(45, 6), 8_145_060);
   assert.equal(comb(49, 6), 13_983_816);
   assert.equal(comb(55, 6), 28_989_675);
   assert.equal(comb(58, 6), 40_475_358);
 });
 
-test('GAMES matches the spec\'s games table', () => {
+test('GAMES matches the games tables in the spec and in its changes', () => {
   const logic = loadLogic();
-  assert.equal(spec.games.length, 4);
+  assert.equal(spec.games.length, 5);
   assert.deepEqual(logic.GAMES.map(g => g.label), spec.games.map(g => g.label));
   for (const expected of spec.games) {
     const game = gameFor(logic, expected.label);
+    assert.equal(game.id, expected.label.replace('/', '-'));
     assert.equal(game.name, expected.name);
     assert.equal(game.max, expected.max);
     assert.equal(game.minHigh, expected.minHigh);
     assert.equal(logic.comb(game.max, logic.PICK), expected.combinations);
-    for (const m of [3, 4, 5]) assert.equal(`₱${game.prizes[m].toLocaleString('en-US')}`, expected.prizes[m]);
+    for (const m of [3, 4, 5]) assert.equal(`₱${game.prizes[m].toLocaleString('en-US')}`, expected.prizes[m], `${game.label}, ${m} matches`);
+  }
+});
+
+// The shared prizes in the changes file are not typed in by hand: they come from the draw table.
+test('the typical 4- and 5-match shares are the middle amounts in the draw table, to two figures', () => {
+  const { typical } = JSON.parse(fs.readFileSync(path.join(ROOT, 'model', 'weights.json'), 'utf8'));
+  for (const game of spec.games) {
+    for (const m of [4, 5]) {
+      const rounded = Number(typical[game.label][m].toPrecision(2));
+      assert.equal(`₱${rounded.toLocaleString('en-US')}`, game.prizes[m], `${game.label}, ${m} matches`);
+    }
+  }
+});
+
+// Counting 6/55 and 6/58 the same way takes minutes, so the two smallest games stand for the method.
+test('the rules keep exactly the number of combinations the spec and its changes count', () => {
+  const logic = loadLogic();
+  for (const label of ['6/42', '6/45']) {
+    const game = gameFor(logic, label);
+    let kept = 0;
+    const line = [];
+    (function walk(from) {
+      if (line.length === logic.PICK) { if (logic.passesRules(line, game)) kept++; return; }
+      for (let n = from; n <= game.max - (logic.PICK - line.length - 1); n++) { line.push(n); walk(n + 1); line.pop(); }
+    })(1);
+    assert.equal(kept, spec.allowed[label], label);
   }
 });
 
@@ -120,8 +150,11 @@ test('anyPrizeChance produces the spec\'s any-prize table', () => {
   }
 });
 
-test('the logic in index.html is the spec\'s reference code, unchanged', () => {
-  assert.equal(logicSource().trim(), spec.referenceCode.trim());
+// The GAMES rows are data and follow docs/SPEC-CHANGES.md (checked above). Every function is the spec's.
+test('the logic in index.html is the spec\'s reference code, unchanged apart from the GAMES rows', () => {
+  const withoutRows = code => code.trim().replace(/const GAMES = \[\n(  \{.*\},\n)+\];/, 'const GAMES = [];');
+  assert.notEqual(withoutRows(spec.referenceCode), spec.referenceCode.trim(), 'the GAMES rows were found');
+  assert.equal(withoutRows(logicSource()), withoutRows(spec.referenceCode));
 });
 
 test('Math.random is never used', () => {

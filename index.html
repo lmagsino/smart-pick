@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="color-scheme" content="light dark">
-<meta name="description" content="An unofficial helper that picks lotto numbers at random for 6/42, 6/49, 6/55 and 6/58 and shows the true odds. Built with AI.">
+<meta name="description" content="An unofficial helper that picks lotto numbers for 6/42, 6/45, 6/49, 6/55 and 6/58 and shows the true odds.">
 <title>AI Smart Pick</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d6b59'/%3E%3Cpath fill='%23fffdf9' d='M16 6c.9 6.2 3.8 9.1 10 10-6.2.9-9.1 3.8-10 10-.9-6.2-3.8-9.1-10-10 6.2-.9 9.1-3.8 10-10z'/%3E%3C/svg%3E">
 <style>
@@ -95,24 +95,44 @@ h1 {
 .intro .built { margin-top: 8px; font-size: 0.875rem; }
 .built strong { color: var(--text); }
 
-.games { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+/* One row per game, so the odds line up and can be compared at a glance. */
+.games { display: grid; }
 .game {
   position: relative;
-  display: grid;
-  gap: 2px;
-  min-height: 64px;
-  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  min-height: 46px;
+  padding: 6px 14px;
   text-align: left;
   background: var(--bg);
   border: 1.5px solid var(--control-line);
-  border-radius: 14px;
 }
+.game + .game { margin-top: -1.5px; }
+.game:first-child { border-radius: 14px 14px 0 0; }
+.game:last-child { border-radius: 0 0 14px 14px; }
+/* Rows share their borders, so the focus ring and the selected row must sit above their neighbours. */
+.game:focus-visible, .game[aria-pressed="true"] { z-index: 1; }
 .game-label { font-family: var(--rounded); font-size: 1.25rem; line-height: 1.2; font-weight: 800; }
-.game-odds { color: var(--muted); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+.game-odds { margin-left: auto; color: var(--muted); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
 .game[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .game[aria-pressed="true"] .game-odds { color: var(--on-accent-muted); }
 /* Selection must not depend on colour alone. */
-.game[aria-pressed="true"]::after { content: "✓"; position: absolute; top: 8px; right: 12px; font-weight: 800; }
+.game::before {
+  content: "";
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--control-line);
+  border-radius: 50%;
+  font-size: 0.8125rem;
+  line-height: 1;
+  font-weight: 800;
+}
+.game[aria-pressed="true"]::before { content: "✓"; background: var(--on-accent); border-color: var(--on-accent); color: var(--accent); }
 
 .count-row { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }
 .count-row > span { font-weight: 700; }
@@ -217,6 +237,7 @@ footer { margin-top: 20px; color: var(--muted); font-size: 0.8125rem; text-align
 footer p { max-width: 30rem; margin: 0 auto; }
 
 @media (hover: hover) {
+  .game:hover { z-index: 1; }
   .game:hover, .stepper button:not([aria-disabled="true"]):hover { border-color: var(--accent); }
 }
 @media (min-width: 880px) {
@@ -305,7 +326,7 @@ footer p { max-width: 30rem; margin: 0 auto; }
         <thead><tr><th scope="col">Matches</th><th scope="col">Prize</th><th scope="col" class="odds">Odds</th></tr></thead>
         <tbody></tbody>
       </table>
-      <p class="note">Fixed prizes as listed by PCSO, check PCSO for current amounts.</p>
+      <p class="note">The prizes for 4 and 5 matches are shared, so they change every draw. “About” is what a winner got in a typical 2026 draw. Based on prizes as listed by PCSO, check PCSO for current amounts.</p>
     </section>
 
     <details id="how" class="card">
@@ -320,7 +341,7 @@ footer p { max-width: 30rem; margin: 0 auto; }
           <li><strong>No times tables.</strong> No five numbers come from the same times table, 5 or higher, such as 7, 14, 28, 35, 42.</li>
         </ol>
         <p>Tickets made together share no numbers. On average they win the same number of small prizes. It is only less likely that every ticket loses.</p>
-        <p>Skipping popular patterns matters only for the jackpot, which is divided equally among the tickets that match all six numbers. Prizes for 3, 4 and 5 matches are fixed amounts.</p>
+        <p>The jackpot and the prizes for 4 and 5 matches are shared equally among the tickets that win them, so fewer winners means more for each. The prize for 3 matches is a fixed amount.</p>
         <p>The numbers come from your device’s secure random generator. Nothing you do here leaves your device.</p>
         <p>AI helped build this tool. No AI model picks your numbers.</p>
       </div>
@@ -332,13 +353,14 @@ footer p { max-width: 30rem; margin: 0 auto; }
   <p>Unofficial tool, not connected to PCSO. For adults 18 and over. Lotto is a game of chance. Play only with money you can afford to lose.</p>
 </footer>
 
-<!-- Logic: the reference code from docs/SPEC.md, unchanged. Pure functions, no screen code. -->
+<!-- Logic: the reference code from docs/SPEC.md. Only the GAMES rows differ from it: see docs/SPEC-CHANGES.md. Pure functions, no screen code. -->
 <script id="logic">
 const GAMES = [
-  { id: "6-42", label: "6/42", name: "Lotto 6/42", max: 42, minHigh: 2, prizes: { 3: 20, 4: 800, 5: 24000 } },
-  { id: "6-49", label: "6/49", name: "Super Lotto 6/49", max: 49, minHigh: 2, prizes: { 3: 50, 4: 1200, 5: 50000 } },
-  { id: "6-55", label: "6/55", name: "Grand Lotto 6/55", max: 55, minHigh: 3, prizes: { 3: 60, 4: 1500, 5: 100000 } },
-  { id: "6-58", label: "6/58", name: "Ultra Lotto 6/58", max: 58, minHigh: 3, prizes: { 3: 100, 4: 2000, 5: 120000 } },
+  { id: "6-42", label: "6/42", name: "Lotto 6/42", max: 42, minHigh: 2, prizes: { 3: 20, 4: 820, 5: 48000 } },
+  { id: "6-45", label: "6/45", name: "Mega Lotto 6/45", max: 45, minHigh: 2, prizes: { 3: 30, 4: 1100, 5: 57000 } },
+  { id: "6-49", label: "6/49", name: "Super Lotto 6/49", max: 49, minHigh: 2, prizes: { 3: 50, 4: 1600, 5: 110000 } },
+  { id: "6-55", label: "6/55", name: "Grand Lotto 6/55", max: 55, minHigh: 3, prizes: { 3: 60, 4: 2500, 5: 180000 } },
+  { id: "6-58", label: "6/58", name: "Ultra Lotto 6/58", max: 58, minHigh: 3, prizes: { 3: 100, 4: 2500, 5: 190000 } },
 ];
 const PICK = 6, HIGH_FROM = 32, MAX_LINES = 5;
 
@@ -444,6 +466,8 @@ function matchChance(game, m) {
   const peso = amount => `₱${grouped(amount)}`;
 
   const STORAGE_KEY = "smart-pick";
+  // Only the 3-match prize is a fixed amount. For 4 and 5 matches GAMES holds a typical share of a pool.
+  const FIXED_PRIZE = 3;
   const state = { game: GAMES[0], count: 1, lines: [] };
 
   function loadSettings() {
@@ -568,7 +592,7 @@ function matchChance(game, m) {
     head.textContent = `${matches} numbers`;
     const prize = document.createElement("td");
     prize.className = "prize";
-    prize.textContent = peso(game.prizes[matches]);
+    prize.textContent = matches === FIXED_PRIZE ? peso(game.prizes[matches]) : `about ${peso(game.prizes[matches])}`;
     const odds = document.createElement("td");
     odds.className = "odds";
     odds.textContent = oneIn(matchChance(game, matches));

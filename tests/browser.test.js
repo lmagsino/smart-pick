@@ -18,7 +18,9 @@ const SPEED_LIMIT_MS = 50;
 const RAPID_PRESSES = 50;
 const TICKET_LINE = /^\d\d(-\d\d){5}$/;
 const CLIPBOARD = ['clipboard-read', 'clipboard-write'];
-const TAB_ORDER = ['6-42', '6-49', '6-55', '6-58', 'fewer', 'more', 'generate', 'copy', 'summary'];
+const TAB_ORDER = ['6-42', '6-45', '6-49', '6-55', '6-58', 'fewer', 'more', 'generate', 'copy', 'summary'];
+const GAME_COUNT = 5;
+const CONTROL_COUNT = GAME_COUNT + 4; // the games, −, +, Generate and Copy numbers
 
 const idOf = game => game.label.replace('/', '-');
 const gameById = id => spec.games.find(game => idOf(game) === id);
@@ -122,10 +124,10 @@ const blockedClipboard = {
 test('first visit opens on 6/42 with 1 ticket already showing', () => withPage({}, async ({ page }) => {
   assertValidSet(await readState(page), '6-42', 1);
   const labels = await page.$$eval('#games button .game-label', els => els.map(el => el.textContent.trim()));
-  assert.deepEqual(labels, ['6/42', '6/49', '6/55', '6/58']);
+  assert.deepEqual(labels, ['6/42', '6/45', '6/49', '6/55', '6/58']);
 }));
 
-test('the chances on screen match the spec tables for every game and ticket count', () => withPage({}, async ({ page }) => {
+test('the chances on screen match the tables in the spec and its changes for every game and ticket count', () => withPage({}, async ({ page }) => {
   for (const game of spec.games) {
     const id = idOf(game);
     const odds = spec.oneTicketOdds[game.label];
@@ -147,7 +149,8 @@ test('the chances on screen match the spec tables for every game and ticket coun
       assert.equal(shown.percent, spec.anyPrize[game.label][count - 1], `${where} any prize`);
       const exact = await page.evaluate(([gameId, k]) => anyPrizeChance(GAMES.find(g => g.id === gameId), k), [id, count]);
       assert.equal(shown.any, `about 1 in ${grouped(1 / exact)}`, `${where} any prize, 1 in N`);
-      assert.deepEqual(shown.prizes, [3, 4, 5].map(m => [String(m), game.prizes[m], odds[m]]), `${where} prize table`);
+      // Only the 3-match prize is fixed. The other two are a typical share, so they are shown with "about".
+      assert.deepEqual(shown.prizes, [3, 4, 5].map(m => [String(m), m === 3 ? game.prizes[m] : `about ${game.prizes[m]}`, odds[m]]), `${where} prize table`);
     }
   }
 }));
@@ -452,7 +455,7 @@ test('everything works with the keyboard alone, with a visible focus ring', () =
   for (const name of TAB_ORDER) await press('Tab', name);
   await page.reload();
 
-  for (const name of ['6-42', '6-49', '6-55']) await press('Tab', name);
+  for (const name of ['6-42', '6-45', '6-49', '6-55']) await press('Tab', name);
   await press('Enter', '6-55');
   assertValidSet(await readState(page), '6-55', 1);
 
@@ -636,7 +639,7 @@ test('control outlines meet 3:1 contrast against the card in light and dark', as
           return { name: el.id || el.dataset.game, ratio: (a + 0.05) / (b + 0.05) };
         });
       });
-      assert.equal(edges.length, 8);
+      assert.equal(edges.length, CONTROL_COUNT);
       for (const edge of edges) assert.ok(edge.ratio >= 3, `${edge.name}: ${edge.ratio.toFixed(2)}:1`);
     }));
   }
@@ -685,9 +688,9 @@ test('a broken random source shows a short message instead of stale or missing n
 });
 
 // The spec: "another 6-number game such as 6/45 needs only one more entry".
-// The prize amounts below are made up for the test.
+// 6/45 is now a real entry, so this adds a game that does not exist. Its prize amounts are made up.
 test('one more entry in GAMES is enough to add a game', async () => {
-  const entry = '  { id: "6-45", label: "6/45", name: "Test Lotto 6/45", max: 45, minHigh: 2, prizes: { 3: 11, 4: 222, 5: 33333 } },\n';
+  const entry = '  { id: "6-50", label: "6/50", name: "Test Lotto 6/50", max: 50, minHigh: 2, prizes: { 3: 11, 4: 222, 5: 33333 } },\n';
   const html = readIndex().replace('const GAMES = [\n', `const GAMES = [\n${entry}`);
   assert.ok(html.includes(entry));
   const context = await browser.newContext({ viewport: PHONE });
@@ -696,16 +699,16 @@ test('one more entry in GAMES is enough to add a game', async () => {
     const errors = [];
     page.on('pageerror', error => errors.push(String(error)));
     await page.setContent(html);
-    assert.equal(await page.locator('#games button').count(), 5);
-    await page.click(gameButton('6-45'));
+    assert.equal(await page.locator('#games button').count(), GAME_COUNT + 1);
+    await page.click(gameButton('6-50'));
     for (let i = 0; i < 4; i++) await tap(page, '#more');
     const state = await readState(page);
-    assert.equal(state.game, '6-45');
-    assert.deepEqual(setProblems(state.rows.map(row => row.map(Number)), { max: 45, minHigh: 2 }, 5), []);
-    assert.equal((await page.textContent(`${gameButton('6-45')} .game-odds`)).trim(), '1 in 8,145,060');
-    assert.equal((await page.textContent('#jackpot-chance')).trim(), '1 in 1,629,012');
-    assert.deepEqual(await page.$$eval('#prizes tbody .prize', cells => cells.map(cell => cell.textContent)), ['₱11', '₱222', '₱33,333']);
-    assert.ok((await page.textContent('#how')).includes('On 6/45, at least 2 of the six numbers are 32 or higher.'));
+    assert.equal(state.game, '6-50');
+    assert.deepEqual(setProblems(state.rows.map(row => row.map(Number)), { max: 50, minHigh: 2 }, 5), []);
+    assert.equal((await page.textContent(`${gameButton('6-50')} .game-odds`)).trim(), '1 in 15,890,700');
+    assert.equal((await page.textContent('#jackpot-chance')).trim(), '1 in 3,178,140');
+    assert.deepEqual(await page.$$eval('#prizes tbody .prize', cells => cells.map(cell => cell.textContent)), ['₱11', 'about ₱222', 'about ₱33,333']);
+    assert.ok((await page.textContent('#how')).includes('On 6/50, at least 2 of the six numbers are 32 or higher.'));
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), PHONE.width);
     assert.deepEqual(errors, []);
   } finally {
@@ -729,7 +732,7 @@ test('accessibility basics: real buttons, a live region, one heading', () => wit
   assert.equal(dom.lang, 'en');
   assert.equal(dom.h1, 1);
   assert.equal(dom.main, 1);
-  assert.deepEqual(dom.controls, new Array(8).fill('BUTTON:button'));
+  assert.deepEqual(dom.controls, new Array(CONTROL_COUNT).fill('BUTTON:button'));
   assert.equal(dom.fakeButtons, 0);
   assert.equal(dom.unnamed, 0);
   assert.equal(dom.live, 'polite');
