@@ -21,7 +21,9 @@ const SHOTS = {
     await page.click('#games button[data-game="6-58"]');
     for (let i = 0; i < 4; i++) await tap(page, '#more');
     await page.click('#copy');
-    await page.click('#how summary');
+  },
+  'how-it-works': async page => {
+    await page.click('#tab-how');
   },
 };
 
@@ -47,7 +49,7 @@ const SHOTS = {
   const page = await context.newPage();
   await page.goto(pathToFileURL(INDEX).href);
   await page.click('#games button[data-game="6-58"]');
-  await page.click('#how summary');
+  await page.click('#tab-how');
   await page.waitForTimeout(300);
   await page.locator('.chart').screenshot({ path: path.join(OUT, 'model-chart.png') });
   console.log('docs/screenshots/model-chart.png');

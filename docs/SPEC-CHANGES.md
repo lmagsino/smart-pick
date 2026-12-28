@@ -107,11 +107,12 @@ What it has not been shown to do: the effect is weaker at 5 matches and cannot b
 
 ## 6. Screen
 
-The order of the screen is the spec’s. Three things change:
+The order of the screen is the spec’s. Four things change:
 
 - Game buttons are a list of five rows, so the odds line up and can be compared. Each row shows the game’s full name, such as Ultra Lotto 6/58, which is how players know the games. The rows are separated by thin lines; the selected row is tinted and its circle is filled and ticked.
 - Under the tickets, one line says how much the numbers are played compared with the average number in that game, and how many sets the model compared. It replaces the “Why this set” box.
 - “How it works” explains the model first, with a chart of how much each number is played, then the four rules.
+- “How it works” is a tab of its own. The spec asks for one screen with a collapsed section at the bottom. Leo asked on 28 December 2026 for a separate tab, so that the first page is clean and carries less. The page opens on “Pick numbers”. The honesty statement leads the second tab, and the footer stays under both. With JavaScript off there are no tabs: both parts show, one after the other.
 
 ## 7. Wording
 

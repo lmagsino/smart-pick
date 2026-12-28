@@ -20,9 +20,10 @@ const SPEED_LIMIT_MS = 50;
 const RAPID_PRESSES = 50;
 const TICKET_LINE = /^\d\d(-\d\d){5}$/;
 const CLIPBOARD = ['clipboard-read', 'clipboard-write'];
-const TAB_ORDER = ['6-42', '6-45', '6-49', '6-55', '6-58', 'fewer', 'more', 'generate', 'copy', 'summary'];
+const TAB_ORDER = ['tab-picker', '6-42', '6-45', '6-49', '6-55', '6-58', 'fewer', 'more', 'generate', 'copy'];
 const GAME_COUNT = 5;
 const CONTROL_COUNT = GAME_COUNT + 4; // the games, −, +, Generate and Copy numbers
+const TAB_COUNT = 2; // Pick numbers, How it works
 
 const idOf = game => game.label.replace('/', '-');
 const gameById = id => spec.games.find(game => idOf(game) === id);
@@ -267,38 +268,48 @@ test('the page is usable at 360 px wide, and light whether the device is set to 
 
       await page.click(gameButton('6-58'));
       await setCount(page, 5);
-      await page.click('#how summary');
-      const layout = await page.evaluate(() => {
+      // Each tab is measured while it is showing: the other one is not laid out.
+      const measure = () => page.evaluate(() => {
         const box = el => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, width: r.width, height: r.height }; };
         const name = el => el.id || el.dataset.game || el.tagName.toLowerCase();
         const rgb = color => color.match(/[\d.]+/g).slice(0, 3).map(Number);
-        const texts = [...document.querySelectorAll('body *')].filter(el => !el.closest('script, style') && el.getClientRects().length
+        const shown = el => el.getClientRects().length > 0;
+        const texts = [...document.querySelectorAll('body *')].filter(el => !el.closest('script, style') && shown(el)
           && [...el.childNodes].some(node => node.nodeType === Node.TEXT_NODE && node.textContent.trim()));
         return {
           viewport: window.innerWidth,
           pageWidth: document.documentElement.scrollWidth,
           tooWide: [...document.querySelectorAll('body *')].filter(el => el.getBoundingClientRect().right > window.innerWidth + 0.5 || el.getBoundingClientRect().left < -0.5).map(name),
-          controls: [...document.querySelectorAll('button, summary')].map(el => ({ name: name(el), ...box(el) })),
-          rows: [...document.querySelectorAll('#result .ticket')].map(row => [...row.querySelectorAll('.ball')].map(ball => ({ ...box(ball), clipped: ball.scrollWidth > ball.clientWidth }))),
+          controls: [...document.querySelectorAll('button')].filter(shown).map(el => ({ name: name(el), ...box(el) })),
+          rows: [...document.querySelectorAll('#result .ticket')].filter(shown).map(row => [...row.querySelectorAll('.ball')].map(ball => ({ ...box(ball), clipped: ball.scrollWidth > ball.clientWidth }))),
           smallestText: Math.min(...texts.map(el => parseFloat(getComputedStyle(el).fontSize))),
           background: rgb(getComputedStyle(document.body).backgroundColor),
         };
       });
-      assert.equal(layout.viewport, PHONE.width);
-      assert.ok(layout.pageWidth <= PHONE.width, `no sideways scrolling (page is ${layout.pageWidth}px wide)`);
-      assert.deepEqual(layout.tooWide, [], 'nothing sticks out of the screen');
-      for (const control of layout.controls) {
-        assert.ok(control.width >= MIN_TAP_TARGET_PX && control.height >= MIN_TAP_TARGET_PX, `${control.name} is big enough to tap: ${control.width}×${control.height}`);
+      const tabs = { 'Pick numbers': await measure() };
+      await page.click('#tab-how');
+      tabs['How it works'] = await measure();
+
+      for (const [tab, layout] of Object.entries(tabs)) {
+        assert.equal(layout.viewport, PHONE.width);
+        assert.ok(layout.pageWidth <= PHONE.width, `${tab}: no sideways scrolling (page is ${layout.pageWidth}px wide)`);
+        assert.deepEqual(layout.tooWide, [], `${tab}: nothing sticks out of the screen`);
+        for (const control of layout.controls) {
+          assert.ok(control.width >= MIN_TAP_TARGET_PX && control.height >= MIN_TAP_TARGET_PX, `${tab}: ${control.name} is big enough to tap: ${control.width}×${control.height}`);
+        }
+        assert.ok(layout.smallestText >= MIN_TEXT_PX, `${tab}: smallest text is ${layout.smallestText}px`);
+        const brightness = layout.background.reduce((sum, v) => sum + v, 0) / 3;
+        assert.ok(brightness > 235, `on a device set to ${colorScheme} the background is ${layout.background}`);
       }
-      assert.equal(layout.rows.length, 5);
-      for (const row of layout.rows) {
+      assert.equal(tabs['Pick numbers'].controls.length, CONTROL_COUNT + TAB_COUNT, 'every control on the first tab was measured');
+      assert.equal(tabs['How it works'].controls.length, TAB_COUNT, 'the second tab shows the two tabs and no other control');
+      const { rows } = tabs['Pick numbers'];
+      assert.equal(rows.length, 5);
+      for (const row of rows) {
         assert.equal(row.length, 6);
         assert.equal(new Set(row.map(ball => ball.top)).size, 1, 'six balls on one line');
         assert.ok(row.every(ball => !ball.clipped && ball.width >= 32), 'ball text fits');
       }
-      assert.ok(layout.smallestText >= MIN_TEXT_PX, `smallest text is ${layout.smallestText}px`);
-      const brightness = layout.background.reduce((sum, v) => sum + v, 0) / 3;
-      assert.ok(brightness > 235, `on a device set to ${colorScheme} the background is ${layout.background}`);
     }));
   }
 });
@@ -309,17 +320,22 @@ test('a larger text size setting is followed and still fits at 360 px', async t 
       await page.evaluate(size => { document.documentElement.style.fontSize = `${size}%`; }, percent);
       await page.click(gameButton('6-58'));
       await setCount(page, 5);
-      await page.click('#how summary');
-      const layout = await page.evaluate(() => ({
+      const measure = () => page.evaluate(() => ({
         bodyText: parseFloat(getComputedStyle(document.body).fontSize),
         pageWidth: document.documentElement.scrollWidth,
         tooWide: [...document.querySelectorAll('body *')].filter(el => el.getBoundingClientRect().right > window.innerWidth + 0.5).map(el => el.id || el.className || el.tagName),
         rows: [...document.querySelectorAll('#result .ticket')].map(row => [...row.children].map(ball => ({ top: ball.getBoundingClientRect().top, clipped: ball.scrollWidth > ball.clientWidth }))),
       }));
-      assert.equal(layout.bodyText, (16 * percent) / 100, 'body text grows with the setting');
-      assert.ok(layout.pageWidth <= PHONE.width, `no sideways scrolling (page is ${layout.pageWidth}px wide)`);
-      assert.deepEqual(layout.tooWide, []);
-      for (const row of layout.rows) {
+      const first = await measure();
+      await page.click('#tab-how');
+      const second = await measure();
+      assert.equal(first.bodyText, (16 * percent) / 100, 'body text grows with the setting');
+      for (const [tab, layout] of [['Pick numbers', first], ['How it works', second]]) {
+        assert.ok(layout.pageWidth <= PHONE.width, `${tab}: no sideways scrolling (page is ${layout.pageWidth}px wide)`);
+        assert.deepEqual(layout.tooWide, [], tab);
+      }
+      assert.equal(first.rows.length, 5);
+      for (const row of first.rows) {
         assert.equal(new Set(row.map(ball => ball.top)).size, 1, 'six balls on one line');
         assert.ok(row.every(ball => !ball.clipped), 'ball text fits');
       }
@@ -331,22 +347,31 @@ test('the page is comfortable at desktop width', async t => {
   for (const colorScheme of ['light', 'dark']) {
     await t.test(colorScheme, () => withPage({ colorScheme, viewport: DESKTOP }, async ({ page }) => {
       await setCount(page, 5);
-      const layout = await page.evaluate(() => {
+      const measure = () => page.evaluate(() => {
         const main = document.querySelector('main').getBoundingClientRect();
         const paragraphs = [...document.querySelectorAll('p, li')].filter(el => el.getClientRects().length).map(el => el.getBoundingClientRect().width / parseFloat(getComputedStyle(el).fontSize));
+        const bottom = selector => document.querySelector(selector).getBoundingClientRect().bottom;
+        const columns = [...document.querySelectorAll('[role="tabpanel"]:not([hidden]) > *')].map(column => Math.round(column.getBoundingClientRect().left));
         return {
           pageWidth: document.documentElement.scrollWidth,
           left: main.left,
           right: window.innerWidth - main.right,
-          generateBottom: document.querySelector('#generate').getBoundingClientRect().bottom,
-          resultBottom: document.querySelector('#result').getBoundingClientRect().bottom,
+          generateBottom: bottom('#generate'),
+          resultBottom: bottom('#result'),
           widestLineInEm: Math.max(...paragraphs),
+          columns: new Set(columns).size,
         };
       });
-      assert.ok(layout.pageWidth <= DESKTOP.width, 'no sideways scrolling');
-      assert.ok(Math.abs(layout.left - layout.right) <= 1 && layout.left >= 40, `content is centred with margins (${layout.left}px, ${layout.right}px)`);
-      assert.ok(layout.generateBottom <= DESKTOP.height && layout.resultBottom <= DESKTOP.height, 'Generate and all 5 tickets fit on the first screen');
-      assert.ok(layout.widestLineInEm <= 45, `lines stay readable (widest is ${layout.widestLineInEm.toFixed(0)}em)`);
+      const first = await measure();
+      await page.click('#tab-how');
+      const second = await measure();
+      for (const [tab, layout] of [['Pick numbers', first], ['How it works', second]]) {
+        assert.ok(layout.pageWidth <= DESKTOP.width, `${tab}: no sideways scrolling`);
+        assert.ok(Math.abs(layout.left - layout.right) <= 1 && layout.left >= 40, `${tab}: content is centred with margins (${layout.left}px, ${layout.right}px)`);
+        assert.ok(layout.widestLineInEm <= 45, `${tab}: lines stay readable (widest is ${layout.widestLineInEm.toFixed(0)}em)`);
+        assert.equal(layout.columns, 2, `${tab}: two columns side by side`);
+      }
+      assert.ok(first.generateBottom <= DESKTOP.height && first.resultBottom <= DESKTOP.height, 'Generate and all 5 tickets fit on the first screen');
     }));
   }
 });
@@ -364,7 +389,7 @@ test('the page makes no network requests after loading', async () => {
     requests.length = 0;
     await context.setOffline(true);
     for (const game of spec.games) await page.click(gameButton(idOf(game)));
-    for (const button of ['#more', '#more', '#more', '#more', '#fewer', '#generate', '#generate', '#copy', '#how summary']) await tap(page, button);
+    for (const button of ['#more', '#more', '#more', '#more', '#fewer', '#generate', '#generate', '#copy', '#tab-how', '#tab-picker']) await tap(page, button);
     await page.waitForTimeout(500);
     assert.deepEqual(requests, [], 'requests after loading');
     assert.equal(await page.evaluate(() => performance.getEntriesByType('resource').length), 0, 'the browser recorded no loaded resources');
@@ -382,12 +407,15 @@ test('no banned phrase is shown in any state, and both statements are shown', as
 
   await t.test('copy works', () => withPage({ permissions: CLIPBOARD }, async ({ page }) => {
     await check(page, 'first screen');
-    assert.equal(await page.evaluate(() => document.querySelector('#how').open), false, 'How it works starts collapsed');
+    assert.equal(await page.isVisible('#how'), false, 'How it works is on its own tab, not on the first screen');
     assert.ok((await page.textContent('#how')).replace(/\s+/g, ' ').includes(spec.honestyStatement), 'honesty statement in How it works');
     assert.ok((await page.textContent('footer')).replace(/\s+/g, ' ').includes(spec.footerDisclaimer), 'disclaimer in the footer');
     assert.ok((await pageText(page)).includes('prizes as listed by PCSO, check PCSO for current amounts'), 'prize label');
 
-    await page.click('#how summary');
+    await page.click('#tab-how');
+    assert.equal(await page.isVisible('.honesty'), true, 'the honesty statement is shown on the How it works tab');
+    await check(page, 'How it works');
+    await page.click('#tab-picker');
     for (const game of spec.games) {
       await page.click(gameButton(idOf(game)));
       for (let count = 1; count <= 5; count++) {
@@ -460,11 +488,12 @@ test('everything works with the keyboard alone, with a visible focus ring', () =
     assert.equal(now.name, expectFocus, `focus after ${key}`);
     assert.ok(now.ring, `${expectFocus} shows a focus ring`);
   };
+  const showing = () => page.$$eval('[role="tabpanel"]', panels => panels.filter(panel => panel.getClientRects().length).map(panel => panel.id));
 
   for (const name of TAB_ORDER) await press('Tab', name);
   await page.reload();
 
-  for (const name of ['6-42', '6-45', '6-49', '6-55']) await press('Tab', name);
+  for (const name of ['tab-picker', '6-42', '6-45', '6-49', '6-55']) await press('Tab', name);
   await press('Enter', '6-55');
   assertValidSet(await readState(page), '6-55', 1);
 
@@ -485,12 +514,23 @@ test('everything works with the keyboard alone, with a visible focus ring', () =
   await press('Enter', 'copy');
   await page.waitForFunction(() => document.querySelector('#copy-status').textContent.trim() === 'Copied');
 
-  await press('Tab', 'summary');
-  await press('Enter', 'summary');
-  assert.equal(await page.evaluate(() => document.querySelector('#how').open), true);
-
-  for (const name of ['copy', 'generate', 'more', 'fewer']) await press('Shift+Tab', name);
+  for (const name of ['generate', 'more', 'fewer']) await press('Shift+Tab', name);
   for (let i = 0; i < 4; i++) await press('Enter', 'fewer');
+  assertValidSet(await readState(page), '6-55', 1);
+
+  // The two tabs are one Tab stop. The arrow keys, Home and End move between them and show each one.
+  for (const name of ['6-58', '6-55', '6-49', '6-45', '6-42', 'tab-picker']) await press('Shift+Tab', name);
+  await press('ArrowRight', 'tab-how');
+  assert.deepEqual(await showing(), ['how']);
+  await press('Tab', 'how'); // this tab holds no buttons, so the panel itself takes focus, for reading and scrolling
+  await press('Shift+Tab', 'tab-how');
+  await press('ArrowRight', 'tab-picker');
+  assert.deepEqual(await showing(), ['picker']);
+  await press('ArrowLeft', 'tab-how');
+  await press('Home', 'tab-picker');
+  await press('End', 'tab-how');
+  await press('Home', 'tab-picker');
+  await press('Tab', '6-42');
   assertValidSet(await readState(page), '6-55', 1);
 }));
 
@@ -574,11 +614,10 @@ test('text meets AA colour contrast on devices set to light and to dark', async 
   for (const colorScheme of ['light', 'dark']) {
     await t.test(colorScheme, () => withPage({ colorScheme, init: blockedClipboard['the browser refuses'] }, async ({ page }) => {
       await setCount(page, 2);
-      await page.click('#how summary');
       await page.click('#copy');
       await page.waitForFunction(() => document.querySelector('#copy-status').textContent.trim() !== '');
       await page.waitForTimeout(400); // let the entry animation finish: it fades opacity
-      const report = await page.evaluate(() => {
+      const audit = () => page.evaluate(() => {
         const parse = color => {
           const parts = color.match(/^rgba?\(([^)]+)\)$/)?.[1].split(/[\s,/]+/).map(Number);
           if (!parts) throw new Error(`Unreadable colour: ${color}`);
@@ -617,9 +656,14 @@ test('text meets AA colour contrast on devices set to light and to dark', async 
         }
         return { checked: withText.length, lowest, failures };
       });
-      console.log(`  ${colorScheme}: ${report.checked} text elements checked, lowest contrast ${report.lowest.toFixed(2)}:1`);
-      assert.ok(report.checked >= 40, `only ${report.checked} elements checked`);
-      assert.deepEqual(report.failures, []);
+      // Text on a tab that is not showing has no box, so each tab is checked while it shows.
+      const first = await audit();
+      await page.click('#tab-how');
+      const second = await audit();
+      const lowest = Math.min(first.lowest, second.lowest);
+      console.log(`  ${colorScheme}: ${first.checked + second.checked} text elements checked on the two tabs, lowest contrast ${lowest.toFixed(2)}:1`);
+      assert.ok(first.checked >= 20 && second.checked >= 20, `only ${first.checked} and ${second.checked} elements checked`);
+      assert.deepEqual([...first.failures, ...second.failures], []);
     }));
   }
 });
@@ -641,17 +685,25 @@ test('control outlines meet 3:1 contrast against what is behind them, on devices
             if (solid(color)) return color;
           }
         };
+        const ratio = (one, other) => {
+          const [a, b] = [luminance(one), luminance(other)].sort((x, y) => y - x);
+          return (a + 0.05) / (b + 0.05);
+        };
         const controls = [...document.querySelectorAll('#games button, #fewer, #more, #generate, #copy')];
-        return controls.filter(el => el.getAttribute('aria-disabled') !== 'true').map(el => {
+        const edges = controls.filter(el => el.getAttribute('aria-disabled') !== 'true').map(el => {
           // A game row has no box around it: its outline is the radio ring, which sits on the row.
           const isGame = el.matches('#games button');
           const style = getComputedStyle(el, isGame ? '::before' : null);
           const edge = parseFloat(style.borderTopWidth) > 0 ? style.borderTopColor : style.backgroundColor;
-          const [a, b] = [luminance(edge), luminance(surround(isGame ? el : el.parentElement))].sort((x, y) => y - x);
-          return { name: el.id || el.dataset.game, ratio: (a + 0.05) / (b + 0.05) };
+          return { name: el.id || el.dataset.game, ratio: ratio(edge, surround(isGame ? el : el.parentElement)) };
         });
+        // A tab is plain text. Besides its colour, what marks the selected one is the bar under it.
+        const tab = document.querySelector('[role="tab"][aria-selected="true"]');
+        const bar = getComputedStyle(tab, '::after');
+        edges.push({ name: 'the bar under the selected tab', ratio: parseFloat(bar.height) >= 2 ? ratio(bar.backgroundColor, surround(tab)) : 0 });
+        return edges;
       });
-      assert.equal(edges.length, CONTROL_COUNT);
+      assert.equal(edges.length, CONTROL_COUNT + 1);
       for (const edge of edges) assert.ok(edge.ratio >= 3, `${edge.name}: ${edge.ratio.toFixed(2)}:1`);
     }));
   }
@@ -839,7 +891,7 @@ test('the set on screen is the least played of the random sets the page made', a
 });
 
 test('“How it works” explains the model with the trained model’s own figures', () => withPage({}, async ({ page }) => {
-  await page.click('#how summary');
+  await page.click('#tab-how');
   const how = await text(page, '#how');
   const more = Math.round((CHECK.leastPlayedThird - 1) * 100);
   const less = Math.round((1 - CHECK.mostPlayedThird) * 100);
@@ -850,7 +902,7 @@ test('“How it works” explains the model with the trained model’s own figur
 }));
 
 test('“How it works” gives the largest number of sets the page compares', () => withPage({}, async ({ page }) => {
-  await page.click('#how summary');
+  await page.click('#tab-how');
   const most = Math.max(...Object.values(spec.candidates));
   assert.ok((await text(page, '#how')).includes(`Each time you press Generate, your device makes up to ${most} random sets and the model keeps the one fewer people play.`));
 }));
@@ -861,7 +913,6 @@ test('the chart in “How it works” is the model’s own figures, with the num
       const game = gameById(id);
       if (id !== '6-42') await page.click(gameButton(id));
       await setCount(page, count);
-      await page.click('#how summary');
       const average = mean(WEIGHTS.slice(0, game.max).map(Math.exp));
       const rates = WEIGHTS.slice(0, game.max).map(weight => Math.exp(weight) / average);
       const top = Math.max(...rates);
@@ -869,8 +920,10 @@ test('the chart in “How it works” is the model’s own figures, with the num
       const summary = `Most played: ${ranked.slice(0, 3).join(', ')}. Least played: ${ranked.slice(-3).reverse().join(', ')}.`;
 
       for (let press = 0; press < 3; press++) {
+        await page.click('#tab-picker');
         await page.click('#generate');
         const { rows } = await readState(page);
+        await page.click('#tab-how');
         const chart = await page.evaluate(() => {
           const bars = document.querySelector('#bars');
           const plot = bars.getBoundingClientRect();
@@ -909,6 +962,55 @@ test('the chart in “How it works” is the model’s own figures, with the num
         assert.deepEqual(chart.ticks, ['1', '10', '20', '30', '40', '50'].filter(tick => Number(tick) <= game.max));
       }
     }));
+  }
+});
+
+test('the page opens on “Pick numbers”, and “How it works” is a tab of its own', () => withPage({}, async ({ page }) => {
+  const tabs = () => page.$$eval('[role="tablist"] [role="tab"]', els => els.map(el => {
+    const panel = document.getElementById(el.getAttribute('aria-controls'));
+    return {
+      tag: `${el.tagName}:${el.type}`,
+      name: el.textContent.trim(),
+      selected: el.getAttribute('aria-selected'),
+      panel: panel?.id,
+      panelRole: panel?.getAttribute('role'),
+      panelNamedByTab: panel?.getAttribute('aria-labelledby') === el.id,
+      panelShown: panel?.getClientRects().length > 0,
+    };
+  }));
+  const tab = (name, selected, panel) => ({ tag: 'BUTTON:button', name, selected: String(selected), panel, panelRole: 'tabpanel', panelNamedByTab: true, panelShown: selected });
+
+  assert.deepEqual(await tabs(), [tab('Pick numbers', true, 'picker'), tab('How it works', false, 'how')]);
+  assert.equal(await page.isVisible('#generate'), true);
+  assert.equal(await page.isVisible('.honesty'), false, 'nothing from How it works is on the first tab');
+  const before = (await readState(page)).rows;
+
+  await page.click('#tab-how');
+  assert.deepEqual(await tabs(), [tab('Pick numbers', false, 'picker'), tab('How it works', true, 'how')]);
+  assert.equal(await page.isVisible('#generate'), false);
+  assert.equal(await page.isVisible('.honesty'), true);
+  assert.equal(await text(page, '.honesty'), spec.honestyStatement);
+  assert.deepEqual(await page.$$eval('#how h2', headings => headings.filter(h => h.getClientRects().length).map(h => h.textContent.trim())), ['The AI model', 'The four rules', 'Good to know']);
+  assert.equal(await page.isVisible('footer'), true, 'the disclaimer stays under both tabs');
+
+  await page.click('#tab-picker');
+  assert.deepEqual(await tabs(), [tab('Pick numbers', true, 'picker'), tab('How it works', false, 'how')]);
+  assert.deepEqual((await readState(page)).rows, before, 'changing tabs does not make a new set');
+}));
+
+test('without JavaScript, “How it works” can still be read', async () => {
+  const context = await browser.newContext({ viewport: PHONE, javaScriptEnabled: false });
+  try {
+    const page = await context.newPage();
+    await page.goto(PAGE_URL);
+    assert.equal(await page.isVisible('.honesty'), true, 'the honesty statement is shown');
+    assert.equal(await page.isVisible('#how ol'), true, 'the four rules are shown');
+    assert.equal(await page.isVisible('[role="tablist"]'), false, 'tabs that cannot work are not shown');
+    // Playwright's text selector does not look inside <noscript>, so this one is found by its place.
+    assert.equal(await text(page, '#picker noscript p'), 'AI Smart Pick needs JavaScript to pick numbers.');
+    assert.equal(await page.isVisible('#picker noscript p'), true, 'the page says it needs JavaScript');
+  } finally {
+    await context.close();
   }
 });
 
