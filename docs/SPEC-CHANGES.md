@@ -172,16 +172,18 @@ What changes is the work. Tickets drawn to make one set of five on 6/42, over 10
 | The spec’s code | 127 | 22 | 1,310 | 2,397 |
 | With the check | 21 | 18 | 82 | 150 |
 
-On the screen the difference is small, because drawing a ticket is quick. 5,000 presses of Generate with five tickets on 6/42, pressed one at a time, in each row:
+On the screen, for 6/42 with five tickets:
 
-| Generator | Processor | Average press | 1 press in 100 takes more than | Slowest press |
-| --- | --- | --- | --- | --- |
-| The spec’s code | as it is | 0.70 ms | 4.8 ms | 24 ms |
-| With the check | as it is | 0.36 ms | 1.9 ms | 12 ms |
-| The spec’s code | slowed 6 times, like a cheap phone | 4.7 ms | 20 ms | 35 ms |
-| With the check | slowed 6 times, like a cheap phone | 2.8 ms | 7.4 ms | 16 ms |
+| How Generate was pressed | Generator | Average press | 1 press in 1,000 takes more than | Slowest press | Presses over 50 ms |
+| --- | --- | --- | --- | --- | --- |
+| 5,000 times, one at a time | The spec’s code | 0.70 ms | 7.4 ms | 24 ms | 0 |
+| 5,000 times, one at a time | With the check | 0.36 ms | 3.3 ms | 12 ms | 0 |
+| The same, processor slowed 6 times, like a cheap phone | The spec’s code | 4.7 ms | 29 ms | 35 ms | 0 |
+| The same, processor slowed 6 times, like a cheap phone | With the check | 2.8 ms | 12 ms | 16 ms | 0 |
+| 8,000 times with no pause between presses | The spec’s code | 0.87 ms | 52 ms | 131 ms | 16 |
+| 8,000 times with no pause between presses | With the check | 0.36 ms | 8.9 ms | 36 ms | 0 |
 
-No press in any row took longer than the spec’s 50 ms, so the check takes away the long sets, not a broken limit. By the cost of a draw measured here, the longest set, 2,397 draws, would take about 45 ms on the slowed processor: close to the limit, and past it on anything slower. That is an estimate, not a measurement. With the check the longest set is 150 draws.
+Pressed one at a time, as a person presses, neither generator passed the spec’s 50 ms. Pressed with no pause, as a script and the tests press, the spec’s code passed it about twice in 1,000 presses, and with the check no press did. The last two rows are the worse of two runs each. In its other run the spec’s code had 15 presses over 50 ms and a slowest press of 68 ms.
 
 Leo was asked on 28 December 2026 whether to change the spec’s generator for this case. He answered yes to a message that also asked about a deploy, and Claude took the yes as covering both. How it is done is Claude’s choice, his to overrule.
 
