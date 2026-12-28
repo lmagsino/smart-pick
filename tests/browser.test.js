@@ -1,0 +1,633 @@
+// Drives the real index.html, opened from disk (file://, no server), in Chromium.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { pathToFileURL } = require('node:url');
+const { chromium } = require('playwright');
+const { INDEX } = require('./helpers/page-source');
+const { setProblems } = require('./helpers/rules-oracle');
+const { BANNED } = require('./helpers/banned');
+const spec = require('./helpers/spec');
+
+const PAGE_URL = pathToFileURL(INDEX).href;
+const PHONE = { width: 360, height: 640 };
+const DESKTOP = { width: 1280, height: 800 };
+const STORAGE_KEY = 'smart-pick';
+const MIN_TAP_TARGET_PX = 44;
+const MIN_TEXT_PX = 12;
+const SPEED_LIMIT_MS = 50;
+const RAPID_PRESSES = 50;
+const TICKET_LINE = /^\d\d(-\d\d){5}$/;
+const CLIPBOARD = ['clipboard-read', 'clipboard-write'];
+const TAB_ORDER = ['6-42', '6-49', '6-55', '6-58', 'fewer', 'more', 'generate', 'copy', 'summary'];
+
+const idOf = game => game.label.replace('/', '-');
+const gameById = id => spec.games.find(game => idOf(game) === id);
+const gameButton = id => `#games button[data-game="${id}"]`;
+const grouped = n => Math.round(n).toLocaleString('en-US');
+
+let browser;
+test.before(async () => { browser = await chromium.launch(); });
+test.after(async () => { await browser.close(); });
+
+// Opens the page in a fresh browser profile and fails the test on any page error.
+async function withPage({ init, ...contextOptions }, run) {
+  const context = await browser.newContext({ viewport: PHONE, ...contextOptions });
+  try {
+    if (init) await context.addInitScript(init);
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', error => errors.push(String(error)));
+    page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+    await page.goto(PAGE_URL);
+    await run({ page, context });
+    assert.deepEqual(errors, [], 'page errors');
+  } finally {
+    await context.close();
+  }
+}
+
+const readState = page => page.evaluate(() => ({
+  game: document.querySelector('#games button[aria-pressed="true"]')?.dataset.game,
+  pressed: document.querySelectorAll('#games button[aria-pressed="true"]').length,
+  count: Number(document.querySelector('#count').textContent),
+  rows: [...document.querySelectorAll('#result .ticket')].map(row => [...row.querySelectorAll('.ball')].map(ball => ball.textContent.trim())),
+  live: document.querySelector('#live').textContent,
+}));
+
+function assertValidSet(state, id, count) {
+  assert.equal(state.game, id, 'selected game');
+  assert.equal(state.pressed, 1, 'exactly one game selected');
+  assert.equal(state.count, count, 'ticket count shown');
+  for (const row of state.rows) for (const ball of row) assert.match(ball, /^\d\d$/, 'two digits per ball');
+  const lines = state.rows.map(row => row.map(Number));
+  assert.deepEqual(setProblems(lines, gameById(id), count), []);
+}
+
+async function setCount(page, count) {
+  for (let i = 0; i < 5; i++) await page.click('#fewer');
+  for (let i = 1; i < count; i++) await page.click('#more');
+}
+
+// Clicks inside the page and reports what happened before the click's own task ended.
+const clickAndWatch = (page, selector) => page.evaluate(sel => {
+  const before = document.querySelector('#result .ticket');
+  let randomCalls = 0;
+  const real = crypto.getRandomValues.bind(crypto);
+  crypto.getRandomValues = buffer => { randomCalls++; return real(buffer); };
+  document.querySelector(sel).click();
+  delete crypto.getRandomValues;
+  const after = document.querySelector('#result .ticket');
+  return { randomCalls, replaced: after !== before && !before.isConnected };
+}, selector);
+
+const pageText = page => page.evaluate(() => {
+  const copy = document.body.cloneNode(true);
+  copy.querySelectorAll('script, style').forEach(node => node.remove());
+  const attributes = [...document.querySelectorAll('[aria-label], [title], [alt], [placeholder]')]
+    .flatMap(el => ['aria-label', 'title', 'alt', 'placeholder'].map(name => el.getAttribute(name) ?? ''));
+  return [document.title, copy.textContent, ...attributes].join(' ').replace(/\s+/g, ' ');
+});
+
+const blockedStorage = {
+  'reading localStorage throws': () => {
+    Object.defineProperty(window, 'localStorage', { configurable: true, get() { throw new DOMException('blocked', 'SecurityError'); } });
+  },
+  'localStorage is missing': () => {
+    Object.defineProperty(window, 'localStorage', { configurable: true, value: undefined });
+  },
+  'saving throws (storage full)': () => {
+    Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); };
+  },
+  'reading throws': () => {
+    Storage.prototype.getItem = () => { throw new DOMException('blocked', 'SecurityError'); };
+  },
+};
+
+const blockedClipboard = {
+  'the browser refuses': () => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.reject(new DOMException('denied', 'NotAllowedError')) } });
+  },
+  'there is no clipboard': () => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined });
+  },
+  'writeText throws': () => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText() { throw new TypeError('not allowed'); } } });
+  },
+};
+
+test('first visit opens on 6/42 with 1 ticket already showing', () => withPage({}, async ({ page }) => {
+  assertValidSet(await readState(page), '6-42', 1);
+  const labels = await page.$$eval('#games button .game-label', els => els.map(el => el.textContent.trim()));
+  assert.deepEqual(labels, ['6/42', '6/49', '6/55', '6/58']);
+}));
+
+test('the chances on screen match the spec tables for every game and ticket count', () => withPage({}, async ({ page }) => {
+  for (const game of spec.games) {
+    const id = idOf(game);
+    const odds = spec.oneTicketOdds[game.label];
+    await page.click(gameButton(id));
+    assert.equal((await page.textContent(`${gameButton(id)} .game-odds`)).trim(), odds.jackpot, `${game.label} button`);
+
+    for (let count = 1; count <= 5; count++) {
+      await setCount(page, count);
+      const shown = await page.evaluate(() => ({
+        jackpot: document.querySelector('#jackpot-chance').textContent.trim(),
+        any: document.querySelector('#any-chance').textContent.trim(),
+        percent: document.querySelector('#any-percent').textContent.trim(),
+        prizes: [...document.querySelectorAll('#prizes tbody tr')].map(row => [
+          row.dataset.match, row.querySelector('.prize').textContent.trim(), row.querySelector('.odds').textContent.trim(),
+        ]),
+      }));
+      const where = `${game.label} × ${count}`;
+      assert.equal(shown.jackpot, `1 in ${grouped(game.combinations / count)}`, `${where} jackpot`);
+      assert.equal(shown.percent, spec.anyPrize[game.label][count - 1], `${where} any prize`);
+      const exact = await page.evaluate(([gameId, k]) => anyPrizeChance(GAMES.find(g => g.id === gameId), k), [id, count]);
+      assert.equal(shown.any, `about 1 in ${grouped(1 / exact)}`, `${where} any prize, 1 in N`);
+      assert.deepEqual(shown.prizes, [3, 4, 5].map(m => [String(m), game.prizes[m], odds[m]]), `${where} prize table`);
+    }
+  }
+}));
+
+test('changing the game shows a new set at once', () => withPage({}, async ({ page }) => {
+  await setCount(page, 3);
+  for (const id of ['6-49', '6-55', '6-58', '6-42']) {
+    const click = await clickAndWatch(page, gameButton(id));
+    assert.ok(click.replaced, `${id}: the old tickets were replaced in the same task as the click`);
+    assert.ok(click.randomCalls >= 18, `${id}: new numbers were drawn`);
+    assertValidSet(await readState(page), id, 3);
+  }
+}));
+
+test('changing the ticket count shows a new set at once', () => withPage({}, async ({ page }) => {
+  for (const [button, count] of [['#more', 2], ['#more', 3], ['#fewer', 2], ['#more', 3], ['#more', 4], ['#more', 5], ['#fewer', 4]]) {
+    const click = await clickAndWatch(page, button);
+    assert.ok(click.replaced, `${button} → ${count}: replaced in the same task as the click`);
+    assert.ok(click.randomCalls >= 6 * count, `${button} → ${count}: new numbers were drawn`);
+    assertValidSet(await readState(page), '6-42', count);
+  }
+}));
+
+test('the ticket count cannot leave the range 1 to 5', async t => {
+  await t.test('with the stepper', () => withPage({}, async ({ page }) => {
+    for (let i = 0; i < 3; i++) await page.click('#fewer');
+    const atOne = await readState(page);
+    assertValidSet(atOne, '6-42', 1);
+    assert.equal(await page.getAttribute('#fewer', 'aria-disabled'), 'true');
+    await page.click('#fewer');
+    assert.deepEqual((await readState(page)).rows, atOne.rows, 'pressing − at 1 changes nothing');
+
+    for (let i = 0; i < 10; i++) await page.click('#more');
+    const atFive = await readState(page);
+    assertValidSet(atFive, '6-42', 5);
+    assert.equal(await page.getAttribute('#more', 'aria-disabled'), 'true');
+    assert.equal(await page.getAttribute('#fewer', 'aria-disabled'), 'false');
+    await page.click('#more');
+    assert.deepEqual((await readState(page)).rows, atFive.rows, 'pressing + at 5 changes nothing');
+  }));
+
+  const saved = [
+    ['count 99', { game: '6-55', count: 99 }],
+    ['count 0', { game: '6-55', count: 0 }],
+    ['count -3', { game: '6-55', count: -3 }],
+    ['count 2.5', { game: '6-55', count: 2.5 }],
+    ['count "abc"', { game: '6-55', count: 'abc' }],
+    ['count missing', { game: '6-55' }],
+    ['unknown game', { game: '9-99', count: 2 }],
+    ['an array', [1, 2]],
+    ['null', null],
+  ];
+  for (const [name, value] of [...saved, ['not JSON', undefined]]) {
+    await t.test(`with a bad saved value: ${name}`, () => {
+      const raw = value === undefined ? '}{' : JSON.stringify(value);
+      const init = `localStorage.setItem(${JSON.stringify(STORAGE_KEY)}, ${JSON.stringify(raw)})`;
+      return withPage({ init }, async ({ page }) => {
+        const state = await readState(page);
+        assert.ok(Number.isInteger(state.count) && state.count >= 1 && state.count <= 5, `count shown: ${state.count}`);
+        assertValidSet(state, state.game, state.count);
+      });
+    });
+  }
+});
+
+test('each press of Generate replaces the result with a new set', () => withPage({}, async ({ page }) => {
+  await setCount(page, 2);
+  for (let i = 0; i < 5; i++) {
+    const click = await clickAndWatch(page, '#generate');
+    assert.ok(click.replaced && click.randomCalls >= 12);
+    assertValidSet(await readState(page), '6-42', 2);
+  }
+}));
+
+test('Copy numbers produces one line per ticket in the form 07-18-33-34-46-58', () => withPage({ permissions: CLIPBOARD }, async ({ page }) => {
+  await page.click(gameButton('6-58'));
+  for (const count of [1, 5]) {
+    await setCount(page, count);
+    await page.evaluate(() => navigator.clipboard.writeText('not copied yet'));
+
+    const calledInHandler = await page.evaluate(() => {
+      let called = false;
+      const real = navigator.clipboard.writeText.bind(navigator.clipboard);
+      navigator.clipboard.writeText = text => { called = true; return real(text); };
+      document.querySelector('#copy').click();
+      delete navigator.clipboard.writeText;
+      return called;
+    });
+    assert.ok(calledInHandler, 'writeText is called inside the click handler');
+    await page.waitForFunction(() => document.querySelector('#copy-status').textContent.trim() === 'Copied');
+
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    const lines = copied.split('\n');
+    assert.equal(lines.length, count, 'one line per ticket, no extra line');
+    for (const line of lines) assert.match(line, TICKET_LINE);
+    assert.deepEqual(lines, (await readState(page)).rows.map(row => row.join('-')), 'the copied text is what is on screen');
+  }
+}));
+
+test('the page is usable at 360 px wide in light and dark themes', async t => {
+  for (const colorScheme of ['light', 'dark']) {
+    await t.test(colorScheme, () => withPage({ colorScheme }, async ({ page }) => {
+      const generate = await page.evaluate(() => document.querySelector('#generate').getBoundingClientRect().bottom);
+      assert.ok(generate <= PHONE.height, `Generate is on the first screen without scrolling (bottom at ${generate}px)`);
+
+      await page.click(gameButton('6-58'));
+      await setCount(page, 5);
+      await page.click('#how summary');
+      const layout = await page.evaluate(() => {
+        const box = el => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, width: r.width, height: r.height }; };
+        const name = el => el.id || el.dataset.game || el.tagName.toLowerCase();
+        const rgb = color => color.match(/[\d.]+/g).slice(0, 3).map(Number);
+        const texts = [...document.querySelectorAll('body *')].filter(el => !el.closest('script, style') && el.getClientRects().length
+          && [...el.childNodes].some(node => node.nodeType === Node.TEXT_NODE && node.textContent.trim()));
+        return {
+          viewport: window.innerWidth,
+          pageWidth: document.documentElement.scrollWidth,
+          tooWide: [...document.querySelectorAll('body *')].filter(el => el.getBoundingClientRect().right > window.innerWidth + 0.5 || el.getBoundingClientRect().left < -0.5).map(name),
+          controls: [...document.querySelectorAll('button, summary')].map(el => ({ name: name(el), ...box(el) })),
+          rows: [...document.querySelectorAll('#result .ticket')].map(row => [...row.querySelectorAll('.ball')].map(ball => ({ ...box(ball), clipped: ball.scrollWidth > ball.clientWidth }))),
+          smallestText: Math.min(...texts.map(el => parseFloat(getComputedStyle(el).fontSize))),
+          background: rgb(getComputedStyle(document.body).backgroundColor),
+        };
+      });
+      assert.equal(layout.viewport, PHONE.width);
+      assert.ok(layout.pageWidth <= PHONE.width, `no sideways scrolling (page is ${layout.pageWidth}px wide)`);
+      assert.deepEqual(layout.tooWide, [], 'nothing sticks out of the screen');
+      for (const control of layout.controls) {
+        assert.ok(control.width >= MIN_TAP_TARGET_PX && control.height >= MIN_TAP_TARGET_PX, `${control.name} is big enough to tap: ${control.width}×${control.height}`);
+      }
+      assert.equal(layout.rows.length, 5);
+      for (const row of layout.rows) {
+        assert.equal(row.length, 6);
+        assert.equal(new Set(row.map(ball => ball.top)).size, 1, 'six balls on one line');
+        assert.ok(row.every(ball => !ball.clipped && ball.width >= 32), 'ball text fits');
+      }
+      assert.ok(layout.smallestText >= MIN_TEXT_PX, `smallest text is ${layout.smallestText}px`);
+      const brightness = layout.background.reduce((sum, v) => sum + v, 0) / 3;
+      assert.ok(colorScheme === 'light' ? brightness > 200 : brightness < 60, `${colorScheme} background is ${layout.background}`);
+    }));
+  }
+});
+
+test('the page is comfortable at desktop width', async t => {
+  for (const colorScheme of ['light', 'dark']) {
+    await t.test(colorScheme, () => withPage({ colorScheme, viewport: DESKTOP }, async ({ page }) => {
+      await setCount(page, 5);
+      const layout = await page.evaluate(() => {
+        const main = document.querySelector('main').getBoundingClientRect();
+        const paragraphs = [...document.querySelectorAll('p, li')].filter(el => el.getClientRects().length).map(el => el.getBoundingClientRect().width / parseFloat(getComputedStyle(el).fontSize));
+        return {
+          pageWidth: document.documentElement.scrollWidth,
+          left: main.left,
+          right: window.innerWidth - main.right,
+          generateBottom: document.querySelector('#generate').getBoundingClientRect().bottom,
+          resultBottom: document.querySelector('#result').getBoundingClientRect().bottom,
+          widestLineInEm: Math.max(...paragraphs),
+        };
+      });
+      assert.ok(layout.pageWidth <= DESKTOP.width, 'no sideways scrolling');
+      assert.ok(Math.abs(layout.left - layout.right) <= 1 && layout.left >= 40, `content is centred with margins (${layout.left}px, ${layout.right}px)`);
+      assert.ok(layout.generateBottom <= DESKTOP.height && layout.resultBottom <= DESKTOP.height, 'Generate and all 5 tickets fit on the first screen');
+      assert.ok(layout.widestLineInEm <= 45, `lines stay readable (widest is ${layout.widestLineInEm.toFixed(0)}em)`);
+    }));
+  }
+});
+
+test('the page makes no network requests after loading', async () => {
+  const context = await browser.newContext({ viewport: PHONE, permissions: CLIPBOARD });
+  try {
+    const page = await context.newPage();
+    const requests = [];
+    page.on('request', request => requests.push(request.url()));
+    await page.goto(PAGE_URL);
+    await page.waitForLoadState('networkidle');
+    assert.deepEqual(requests.filter(url => !url.startsWith('data:')), [PAGE_URL], 'loading fetches index.html and nothing else');
+
+    requests.length = 0;
+    await context.setOffline(true);
+    for (const game of spec.games) await page.click(gameButton(idOf(game)));
+    for (const button of ['#more', '#more', '#more', '#more', '#fewer', '#generate', '#generate', '#copy', '#how summary']) await page.click(button);
+    await page.waitForTimeout(500);
+    assert.deepEqual(requests, [], 'requests after loading');
+    assert.equal(await page.evaluate(() => performance.getEntriesByType('resource').length), 0, 'the browser recorded no loaded resources');
+    assertValidSet(await readState(page), '6-58', 4);
+  } finally {
+    await context.close();
+  }
+});
+
+test('no banned phrase is shown in any state, and both statements are shown', async t => {
+  const check = async (page, state) => {
+    const text = await pageText(page);
+    for (const { phrase, pattern } of BANNED) assert.doesNotMatch(text, pattern, `banned "${phrase}" (${state})`);
+  };
+
+  await t.test('copy works', () => withPage({ permissions: CLIPBOARD }, async ({ page }) => {
+    await check(page, 'first screen');
+    assert.equal(await page.evaluate(() => document.querySelector('#how').open), false, 'How it works starts collapsed');
+    assert.ok((await page.textContent('#how')).replace(/\s+/g, ' ').includes(spec.honestyStatement), 'honesty statement in How it works');
+    assert.ok((await page.textContent('footer')).replace(/\s+/g, ' ').includes(spec.footerDisclaimer), 'disclaimer in the footer');
+    assert.ok((await pageText(page)).includes('prizes as listed by PCSO, check PCSO for current amounts'), 'prize label');
+
+    await page.click('#how summary');
+    for (const game of spec.games) {
+      await page.click(gameButton(idOf(game)));
+      for (let count = 1; count <= 5; count++) {
+        await setCount(page, count);
+        await check(page, `${game.label} × ${count}`);
+      }
+    }
+    await page.click('#copy');
+    await page.waitForFunction(() => document.querySelector('#copy-status').textContent.trim() !== '');
+    await check(page, 'after copying');
+  }));
+
+  await t.test('copy fails', () => withPage({ init: blockedClipboard['the browser refuses'] }, async ({ page }) => {
+    await page.click('#copy');
+    await page.waitForFunction(() => document.querySelector('#copy-status').textContent.trim() !== '');
+    await check(page, 'after a failed copy');
+  }));
+});
+
+test('the last game and ticket count are remembered on the device', () => withPage({}, async ({ page }) => {
+  await page.click(gameButton('6-55'));
+  await setCount(page, 3);
+  await page.reload();
+  assertValidSet(await readState(page), '6-55', 3);
+  await page.click(gameButton('6-49'));
+  await page.click('#fewer');
+  await page.reload();
+  assertValidSet(await readState(page), '6-49', 2);
+}));
+
+test('the page works the same when storage is unavailable', async t => {
+  for (const [name, init] of Object.entries(blockedStorage)) {
+    await t.test(name, () => withPage({ init }, async ({ page }) => {
+      assertValidSet(await readState(page), '6-42', 1);
+      await page.click(gameButton('6-58'));
+      await setCount(page, 5);
+      await page.click('#generate');
+      assertValidSet(await readState(page), '6-58', 5);
+      await page.reload();
+      assertValidSet(await readState(page), '6-42', 1);
+    }));
+  }
+});
+
+test('a blocked clipboard gives a short failure message and nothing else breaks', async t => {
+  for (const [name, init] of Object.entries(blockedClipboard)) {
+    await t.test(name, () => withPage({ init }, async ({ page }) => {
+      await setCount(page, 2);
+      await page.click('#copy');
+      await page.waitForFunction(() => document.querySelector('#copy-status').textContent.trim() !== '');
+      const status = (await page.textContent('#copy-status')).trim();
+      assert.notEqual(status, 'Copied');
+      assert.ok(status.length <= 60, `short message: "${status}"`);
+      await page.click('#generate');
+      assertValidSet(await readState(page), '6-42', 2);
+      assert.equal((await page.textContent('#copy-status')).trim(), '', 'the message clears when the numbers change');
+    }));
+  }
+});
+
+test('everything works with the keyboard alone, with a visible focus ring', () => withPage({ permissions: CLIPBOARD }, async ({ page }) => {
+  const focused = () => page.evaluate(() => {
+    const el = document.activeElement;
+    const style = getComputedStyle(el);
+    return { name: el.id || el.dataset.game || el.tagName.toLowerCase(), ring: el.matches(':focus-visible') && style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 2 };
+  });
+  const press = async (key, expectFocus) => {
+    await page.keyboard.press(key);
+    const now = await focused();
+    assert.equal(now.name, expectFocus, `focus after ${key}`);
+    assert.ok(now.ring, `${expectFocus} shows a focus ring`);
+  };
+
+  for (const name of TAB_ORDER) await press('Tab', name);
+  await page.reload();
+
+  for (const name of ['6-42', '6-49', '6-55']) await press('Tab', name);
+  await press('Enter', '6-55');
+  assertValidSet(await readState(page), '6-55', 1);
+
+  for (const name of ['6-58', 'fewer', 'more']) await press('Tab', name);
+  await press('Space', 'more');
+  await press('Enter', 'more');
+  assertValidSet(await readState(page), '6-55', 3);
+
+  await press('Tab', 'generate');
+  const before = (await readState(page)).rows;
+  await press('Enter', 'generate');
+  await press('Space', 'generate');
+  const after = await readState(page);
+  assertValidSet(after, '6-55', 3);
+  assert.notDeepEqual(after.rows, before);
+
+  await press('Tab', 'copy');
+  await press('Enter', 'copy');
+  await page.waitForFunction(() => document.querySelector('#copy-status').textContent.trim() === 'Copied');
+
+  await press('Tab', 'summary');
+  await press('Enter', 'summary');
+  assert.equal(await page.evaluate(() => document.querySelector('#how').open), true);
+
+  for (const name of ['copy', 'generate', 'more', 'fewer']) await press('Shift+Tab', name);
+  for (let i = 0; i < 4; i++) await press('Enter', 'fewer');
+  assertValidSet(await readState(page), '6-55', 1);
+}));
+
+test(`tapping Generate ${RAPID_PRESSES} times quickly leaves one valid set`, async t => {
+  await t.test('touch taps on a phone', () => withPage({ hasTouch: true, permissions: CLIPBOARD }, async ({ page }) => {
+    await setCount(page, 5);
+    const box = await page.locator('#generate').boundingBox();
+    for (let i = 0; i < RAPID_PRESSES; i++) await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    const state = await readState(page);
+    assertValidSet(state, '6-42', 5);
+    for (const row of state.rows) assert.ok(state.live.includes(row.join(' ')), 'the announcement matches the final set');
+    await page.click('#copy');
+    await page.waitForFunction(() => document.querySelector('#copy-status').textContent.trim() === 'Copied');
+    assert.deepEqual((await page.evaluate(() => navigator.clipboard.readText())).split('\n'), state.rows.map(row => row.join('-')));
+  }));
+
+  await t.test('clicks in the same instant', () => withPage({}, async ({ page }) => {
+    await setCount(page, 5);
+    const presses = await page.evaluate(n => {
+      let handled = 0;
+      new MutationObserver(() => handled++).observe(document.querySelector('#result'), { childList: true });
+      for (let i = 0; i < n; i++) document.querySelector('#generate').click();
+      return new Promise(resolve => setTimeout(() => resolve(handled), 0));
+    }, RAPID_PRESSES);
+    assert.ok(presses >= 1);
+    assertValidSet(await readState(page), '6-42', 5);
+  }));
+});
+
+test('switching games while on 5 tickets always shows 5 valid tickets', () => withPage({}, async ({ page }) => {
+  await setCount(page, 5);
+  for (let round = 0; round < 5; round++) {
+    for (const game of spec.games) {
+      const id = idOf(game);
+      await page.click(gameButton(id));
+      assertValidSet(await readState(page), id, 5);
+      assert.equal((await page.textContent('#jackpot-chance')).trim(), `1 in ${grouped(game.combinations / 5)}`);
+      assert.equal((await page.textContent('#any-percent')).trim(), spec.anyPrize[game.label][4]);
+    }
+  }
+}));
+
+test(`a new set appears within ${SPEED_LIMIT_MS} ms of pressing Generate`, async t => {
+  for (const id of ['6-42', '6-58']) {
+    await t.test(`${id} × 5, 300 presses`, () => withPage({}, async ({ page }) => {
+      await page.click(gameButton(id));
+      await setCount(page, 5);
+      const timing = await page.evaluate(async () => {
+        const button = document.querySelector('#generate');
+        let handler = 0;
+        for (let i = 0; i < 300; i++) {
+          const start = performance.now();
+          button.click();
+          document.body.getBoundingClientRect(); // forces style and layout, so the cost is counted
+          handler = Math.max(handler, performance.now() - start);
+        }
+        let painted = 0;
+        for (let i = 0; i < 30; i++) {
+          painted = Math.max(painted, await new Promise(resolve => {
+            const start = performance.now();
+            button.click();
+            // a task queued from requestAnimationFrame runs right after that frame is painted
+            requestAnimationFrame(() => {
+              const channel = new MessageChannel();
+              channel.port1.onmessage = () => resolve(performance.now() - start);
+              channel.port2.postMessage(0);
+            });
+          }));
+        }
+        return { handler, painted };
+      });
+      console.log(`  ${id} × 5: slowest press to updated page ${timing.handler.toFixed(1)} ms, slowest press to painted frame ${timing.painted.toFixed(1)} ms`);
+      assert.ok(timing.handler < SPEED_LIMIT_MS, `handler ${timing.handler} ms`);
+      assert.ok(timing.painted < SPEED_LIMIT_MS, `painted ${timing.painted} ms`);
+    }));
+  }
+});
+
+test('text meets AA colour contrast in light and dark', async t => {
+  for (const colorScheme of ['light', 'dark']) {
+    await t.test(colorScheme, () => withPage({ colorScheme, init: blockedClipboard['the browser refuses'] }, async ({ page }) => {
+      await setCount(page, 2);
+      await page.click('#how summary');
+      await page.click('#copy');
+      await page.waitForFunction(() => document.querySelector('#copy-status').textContent.trim() !== '');
+      await page.waitForTimeout(400); // let the entry animation finish: it fades opacity
+      const report = await page.evaluate(() => {
+        const parse = color => {
+          const parts = color.match(/^rgba?\(([^)]+)\)$/)?.[1].split(/[\s,/]+/).map(Number);
+          if (!parts) throw new Error(`Unreadable colour: ${color}`);
+          return { rgb: parts.slice(0, 3), alpha: parts[3] ?? 1 };
+        };
+        const luminance = rgb => {
+          const [r, g, b] = rgb.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const backgroundOf = el => {
+          for (let node = el; node; node = node.parentElement) {
+            const style = getComputedStyle(node);
+            if (style.backgroundImage !== 'none') throw new Error(`Background image on ${node.tagName}: contrast can't be computed`);
+            if (parseFloat(style.opacity) < 1) throw new Error(`Opacity on ${node.tagName}.${node.className}`);
+            const { rgb, alpha } = parse(style.backgroundColor);
+            if (alpha === 1) return rgb;
+            if (alpha > 0) throw new Error(`See-through background on ${node.tagName}.${node.className}`);
+          }
+          throw new Error('No solid background found');
+        };
+        const withText = [...document.querySelectorAll('body *')].filter(el => !el.closest('script, style, [aria-disabled="true"]')
+          && el.getClientRects().length
+          && [...el.childNodes].some(node => node.nodeType === Node.TEXT_NODE && node.textContent.trim()));
+        const failures = [];
+        let lowest = Infinity;
+        for (const el of withText) {
+          const style = getComputedStyle(el);
+          const text = parse(style.color);
+          if (text.alpha < 1) throw new Error(`See-through text on ${el.tagName}.${el.className}`);
+          const [a, b] = [luminance(text.rgb), luminance(backgroundOf(el))].sort((x, y) => y - x);
+          const ratio = (a + 0.05) / (b + 0.05);
+          const size = parseFloat(style.fontSize);
+          const large = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700);
+          lowest = Math.min(lowest, ratio);
+          if (ratio < (large ? 3 : 4.5)) failures.push(`${el.tagName.toLowerCase()}.${el.className || el.id} "${el.textContent.trim().slice(0, 30)}": ${ratio.toFixed(2)}`);
+        }
+        return { checked: withText.length, lowest, failures };
+      });
+      console.log(`  ${colorScheme}: ${report.checked} text elements checked, lowest contrast ${report.lowest.toFixed(2)}:1`);
+      assert.ok(report.checked >= 40, `only ${report.checked} elements checked`);
+      assert.deepEqual(report.failures, []);
+    }));
+  }
+});
+
+test('the reduced-motion setting is respected', async t => {
+  const motion = page => page.evaluate(() => {
+    document.querySelector('#generate').click();
+    const ticket = getComputedStyle(document.querySelector('#result .ticket'));
+    const button = getComputedStyle(document.querySelector('#generate'));
+    return { animation: ticket.animationName, transition: button.transitionDuration };
+  });
+  await t.test('reduce', () => withPage({ reducedMotion: 'reduce' }, async ({ page }) => {
+    assert.deepEqual(await motion(page), { animation: 'none', transition: '0s' });
+  }));
+  await t.test('no preference: the only motion is a short fade', () => withPage({ reducedMotion: 'no-preference' }, async ({ page }) => {
+    const { animation } = await motion(page);
+    assert.notEqual(animation, 'none');
+    const animations = await page.evaluate(() => document.getAnimations().map(a => ({ ms: a.effect.getComputedTiming().duration, repeats: a.effect.getComputedTiming().iterations })));
+    for (const a of animations) assert.ok(a.ms <= 250 && a.repeats === 1, `short and plays once: ${JSON.stringify(a)}`);
+  }));
+});
+
+test('accessibility basics: real buttons, a live region, one heading', () => withPage({}, async ({ page }) => {
+  const dom = await page.evaluate(() => ({
+    lang: document.documentElement.lang,
+    h1: document.querySelectorAll('h1').length,
+    main: document.querySelectorAll('main').length,
+    controls: [...document.querySelectorAll('#games [data-game], #fewer, #more, #generate, #copy')].map(el => `${el.tagName}:${el.type}`),
+    fakeButtons: document.querySelectorAll('[role="button"], a[onclick], div[onclick], span[onclick]').length,
+    unnamed: [...document.querySelectorAll('button')].filter(el => !(el.getAttribute('aria-label') || el.textContent).trim()).length,
+    live: document.querySelector('#live').getAttribute('aria-live'),
+    liveShown: document.querySelector('#live').getClientRects().length > 0,
+    countLabel: document.querySelector(`#${document.querySelector('#count').closest('[aria-labelledby]').getAttribute('aria-labelledby')}`).textContent.trim(),
+    copyStatusRole: document.querySelector('#copy-status').getAttribute('role'),
+  }));
+  assert.equal(dom.lang, 'en');
+  assert.equal(dom.h1, 1);
+  assert.equal(dom.main, 1);
+  assert.deepEqual(dom.controls, new Array(8).fill('BUTTON:button'));
+  assert.equal(dom.fakeButtons, 0);
+  assert.equal(dom.unnamed, 0);
+  assert.equal(dom.live, 'polite');
+  assert.ok(dom.liveShown, 'the live region is in the accessibility tree (not display: none)');
+  assert.equal(dom.countLabel, 'Tickets');
+  assert.equal(dom.copyStatusRole, 'status');
+
+  await page.click(gameButton('6-49'));
+  await page.click('#more');
+  const state = await readState(page);
+  assert.ok(state.live.includes('6/49'), 'the announcement names the game');
+  for (const row of state.rows) assert.ok(state.live.includes(row.join(' ')), 'the announcement holds every ticket');
+}));
