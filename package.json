@@ -2,12 +2,14 @@
   "name": "smart-pick",
   "version": "1.0.0",
   "private": true,
-  "description": "Tests for Smart Pick. The site itself is index.html and needs none of this.",
+  "description": "Tests and model training for AI Smart Pick. The site itself is index.html and needs none of this.",
   "scripts": {
     "test": "node --test --test-concurrency=1 \"tests/*.test.js\"",
-    "test:logic": "node --test --test-concurrency=1 tests/logic.test.js tests/wording.test.js",
+    "test:logic": "node --test --test-concurrency=1 tests/logic.test.js tests/wording.test.js tests/model.test.js",
     "test:browser": "node --test tests/browser.test.js",
-    "screenshots": "node tests/screenshots.js"
+    "screenshots": "node tests/screenshots.js",
+    "train": "node model/train.js",
+    "collect": "node model/collect.js"
   },
   "devDependencies": {
     "playwright": "^1.66.1"
