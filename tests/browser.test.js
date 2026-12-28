@@ -125,8 +125,15 @@ const blockedClipboard = {
 
 test('first visit opens on 6/42 with 1 ticket already showing', () => withPage({}, async ({ page }) => {
   assertValidSet(await readState(page), '6-42', 1);
-  const labels = await page.$$eval('#games button .game-label', els => els.map(el => el.textContent.trim()));
-  assert.deepEqual(labels, ['6/42', '6/45', '6/49', '6/55', '6/58']);
+  const names = await page.$$eval('#games button .game-label', els => els.map(el => el.textContent.replace(/\s+/g, ' ').trim()));
+  assert.deepEqual(names, ['Lotto 6/42', 'Mega Lotto 6/45', 'Super Lotto 6/49', 'Grand Lotto 6/55', 'Ultra Lotto 6/58']);
+  assert.deepEqual(names, spec.games.map(game => game.name));
+  const sideBySide = await page.$$eval('#games button', rows => rows.map(row => {
+    const name = row.querySelector('.game-label').getBoundingClientRect();
+    const odds = row.querySelector('.game-odds').getBoundingClientRect();
+    return odds.left >= name.right && odds.top < name.bottom && odds.bottom > name.top;
+  }));
+  assert.deepEqual(sideBySide, names.map(() => true), 'each name sits on one line with its odds at 360 px');
 }));
 
 test('the chances on screen match the tables in the spec and its changes for every game and ticket count', () => withPage({}, async ({ page }) => {
@@ -707,6 +714,7 @@ test('one more entry in GAMES is enough to add a game', async () => {
     const state = await readState(page);
     assert.equal(state.game, '6-50');
     assert.deepEqual(setProblems(state.rows.map(row => row.map(Number)), { max: 50, minHigh: 2 }, 5), []);
+    assert.equal((await page.textContent(`${gameButton('6-50')} .game-label`)).trim(), 'Test Lotto 6/50');
     assert.equal((await page.textContent(`${gameButton('6-50')} .game-odds`)).trim(), '1 in 15,890,700');
     assert.equal((await page.textContent('#jackpot-chance')).trim(), '1 in 3,178,140');
     assert.deepEqual(await page.$$eval('#prizes tbody .prize', cells => cells.map(cell => cell.textContent)), ['₱11', 'about ₱222', 'about ₱33,333']);

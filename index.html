@@ -102,9 +102,9 @@ h1 {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0 10px;
+  gap: 0 8px;
   min-height: 46px;
-  padding: 6px 14px;
+  padding: 6px 12px;
   text-align: left;
   background: var(--bg);
   border: 1.5px solid var(--control-line);
@@ -114,8 +114,9 @@ h1 {
 .game:last-child { border-radius: 0 0 14px 14px; }
 /* Rows share their borders, so the focus ring and the selected row must sit above their neighbours. */
 .game:focus-visible, .game[aria-pressed="true"] { z-index: 1; }
-.game-label { font-family: var(--rounded); font-size: 1.25rem; line-height: 1.2; font-weight: 800; }
-.game-odds { margin-left: auto; color: var(--muted); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+.game-label { font-size: 1rem; line-height: 1.2; font-weight: 500; }
+.game-label b { font-weight: 800; }
+.game-odds { margin-left: auto; color: var(--muted); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
 .game[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .game[aria-pressed="true"] .game-odds { color: var(--on-accent-muted); }
 /* Selection must not depend on colour alone. */
@@ -559,7 +560,13 @@ function pickLeastPlayed(game, count) {
       button.dataset.game = game.id;
       const label = document.createElement("span");
       label.className = "game-label";
-      label.textContent = game.label;
+      if (game.name.endsWith(game.label)) {
+        const short = document.createElement("b");
+        short.textContent = game.label;
+        label.append(game.name.slice(0, -game.label.length), short);
+      } else {
+        label.textContent = game.name;
+      }
       const odds = document.createElement("span");
       odds.className = "game-odds";
       odds.textContent = `1 in ${grouped(comb(game.max, PICK))}`;

@@ -92,7 +92,7 @@ What it has not been shown to do: the effect is weaker at 5 matches and cannot b
 
 The order of the screen is the spec’s. Three things change:
 
-- Game buttons are a list of five rows, so the odds line up and can be compared.
+- Game buttons are a list of five rows, so the odds line up and can be compared. Each row shows the game’s full name, such as Ultra Lotto 6/58, which is how players know the games.
 - Under the tickets, one line says how much the numbers are played compared with the average number in that game, and how many sets the model compared. It replaces the “Why this set” box.
 - “How it works” explains the model first, with a chart of how much each number is played, then the four rules.
 
