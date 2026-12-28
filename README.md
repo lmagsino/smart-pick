@@ -23,7 +23,7 @@ It also does not use past results, check a ticket against results, sell tickets,
 
 ## How to open it
 
-Open `index.html` in a browser. That is the whole site: one file, no install, no server, and no network requests.
+Go to https://smart-pick-flax.vercel.app, or open `index.html` in a browser. That file is the whole site: no install, no server needed, and no network requests after it loads.
 
 ## How to run the tests
 
