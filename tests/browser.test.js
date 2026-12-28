@@ -63,9 +63,13 @@ function assertValidSet(state, id, count) {
   assert.deepEqual(setProblems(lines, gameById(id), count), []);
 }
 
+// Playwright won't click a button marked aria-disabled, but a visitor can: at the
+// ends of the range − and + stay tappable and do nothing. `force` taps them anyway.
+const tap = (page, selector) => page.click(selector, { force: true });
+
 async function setCount(page, count) {
-  for (let i = 0; i < 5; i++) await page.click('#fewer');
-  for (let i = 1; i < count; i++) await page.click('#more');
+  for (let i = 0; i < 5; i++) await tap(page, '#fewer');
+  for (let i = 1; i < count; i++) await tap(page, '#more');
 }
 
 // Clicks inside the page and reports what happened before the click's own task ended.
@@ -169,19 +173,19 @@ test('changing the ticket count shows a new set at once', () => withPage({}, asy
 
 test('the ticket count cannot leave the range 1 to 5', async t => {
   await t.test('with the stepper', () => withPage({}, async ({ page }) => {
-    for (let i = 0; i < 3; i++) await page.click('#fewer');
+    for (let i = 0; i < 3; i++) await tap(page, '#fewer');
     const atOne = await readState(page);
     assertValidSet(atOne, '6-42', 1);
     assert.equal(await page.getAttribute('#fewer', 'aria-disabled'), 'true');
-    await page.click('#fewer');
+    await tap(page, '#fewer');
     assert.deepEqual((await readState(page)).rows, atOne.rows, 'pressing − at 1 changes nothing');
 
-    for (let i = 0; i < 10; i++) await page.click('#more');
+    for (let i = 0; i < 10; i++) await tap(page, '#more');
     const atFive = await readState(page);
     assertValidSet(atFive, '6-42', 5);
     assert.equal(await page.getAttribute('#more', 'aria-disabled'), 'true');
     assert.equal(await page.getAttribute('#fewer', 'aria-disabled'), 'false');
-    await page.click('#more');
+    await tap(page, '#more');
     assert.deepEqual((await readState(page)).rows, atFive.rows, 'pressing + at 5 changes nothing');
   }));
 
@@ -324,7 +328,7 @@ test('the page makes no network requests after loading', async () => {
     requests.length = 0;
     await context.setOffline(true);
     for (const game of spec.games) await page.click(gameButton(idOf(game)));
-    for (const button of ['#more', '#more', '#more', '#more', '#fewer', '#generate', '#generate', '#copy', '#how summary']) await page.click(button);
+    for (const button of ['#more', '#more', '#more', '#more', '#fewer', '#generate', '#generate', '#copy', '#how summary']) await tap(page, button);
     await page.waitForTimeout(500);
     assert.deepEqual(requests, [], 'requests after loading');
     assert.equal(await page.evaluate(() => performance.getEntriesByType('resource').length), 0, 'the browser recorded no loaded resources');
@@ -373,7 +377,7 @@ test('the last game and ticket count are remembered on the device', () => withPa
   await page.reload();
   assertValidSet(await readState(page), '6-55', 3);
   await page.click(gameButton('6-49'));
-  await page.click('#fewer');
+  await tap(page, '#fewer');
   await page.reload();
   assertValidSet(await readState(page), '6-49', 2);
 }));
@@ -626,7 +630,7 @@ test('accessibility basics: real buttons, a live region, one heading', () => wit
   assert.equal(dom.copyStatusRole, 'status');
 
   await page.click(gameButton('6-49'));
-  await page.click('#more');
+  await tap(page, '#more');
   const state = await readState(page);
   assert.ok(state.live.includes('6/49'), 'the announcement names the game');
   for (const row of state.rows) assert.ok(state.live.includes(row.join(' ')), 'the announcement holds every ticket');
