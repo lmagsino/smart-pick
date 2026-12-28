@@ -1,15 +1,23 @@
 # AI Smart Pick: rules for Claude sessions
 
-Leo's personal project: a one-page lotto number generator. The spec is `docs/SPEC.md`, written when the name was Smart Pick.
+Leo's personal project: a one-page lotto number generator. The spec is `docs/SPEC.md`, written when the name was Smart Pick. `docs/SPEC-CHANGES.md` lists every place the site now differs from it.
 
 ## The spec
 
 - `docs/SPEC.md` is saved word for word. Never change a number, rule, wording or test in it.
 - Follow it exactly. Use its reference code for the logic as written.
 - If something in it looks wrong or unclear, stop and ask Leo. Don't fix it yourself.
-- Build nothing from "Out of scope".
-- Leo added three things after the spec, on 28 Dec 2026: the name AI Smart Pick, the "Why this set" explanation under the result, and the "Built with AI" line. They are not in the spec and are not mistakes. The honesty statement keeps the spec's wording, "Smart Pick cannot change that".
-- "AI" means AI built the tool. Never add wording, a delay or an effect that suggests an AI model picks or studies the numbers. The tests enforce this.
+- Build nothing from "Out of scope", except the one use of past results described in `docs/SPEC-CHANGES.md`.
+- Changes to the spec go in `docs/SPEC-CHANGES.md`, never in `docs/SPEC.md`. Where the two disagree, the changes file wins. The tests read expected values from both. Leo asked for those changes on 28 Dec 2026 (the name, a trained model, 6/45, a simpler screen) and left the details to Claude, so a detail there can be wrong: if one looks wrong, ask him.
+- The honesty statement keeps the spec's wording, "Smart Pick cannot change that".
+
+## The model
+
+- "AI" is a small trained model: one weight per number, learned by `model/train.js` from the winner counts in `model/draws.csv`. It rates how much numbers are played. The page makes several random sets with the spec's `generateLines`, unchanged, and shows the one the model rates least played.
+- It cannot tell which numbers will be drawn, and the site must never say or hint that it can. No "more likely to be drawn", no forecasting words, no delay or effect that makes the model look busy. The tests enforce this.
+- Every figure the site shows about the model comes from the trained model itself. After new draws: `npm run collect`, `npm run train`, `npm test`. `train` rewrites `model/weights.json` and the `const MODEL` line in `index.html`. Never edit either by hand.
+- Downloaded result pages stay in the git-ignored `tmp/pages/`. Only the draw table is committed.
+- Known and not fixed, because the generator is the spec's reference code: on 6/42 with 5 tickets, `generateLines` sometimes has to start over many times and a press can take longer than the spec's 50 ms. Leo has been told. Don't change the generator without his go-ahead.
 
 ## How to work
 
