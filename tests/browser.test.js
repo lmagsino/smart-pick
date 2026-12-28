@@ -291,6 +291,30 @@ test('the page is usable at 360 px wide in light and dark themes', async t => {
   }
 });
 
+test('a larger text size setting is followed and still fits at 360 px', async t => {
+  for (const percent of [125, 150]) {
+    await t.test(`${percent}%`, () => withPage({}, async ({ page }) => {
+      await page.evaluate(size => { document.documentElement.style.fontSize = `${size}%`; }, percent);
+      await page.click(gameButton('6-58'));
+      await setCount(page, 5);
+      await page.click('#how summary');
+      const layout = await page.evaluate(() => ({
+        bodyText: parseFloat(getComputedStyle(document.body).fontSize),
+        pageWidth: document.documentElement.scrollWidth,
+        tooWide: [...document.querySelectorAll('body *')].filter(el => el.getBoundingClientRect().right > window.innerWidth + 0.5).map(el => el.id || el.className || el.tagName),
+        rows: [...document.querySelectorAll('#result .ticket')].map(row => [...row.children].map(ball => ({ top: ball.getBoundingClientRect().top, clipped: ball.scrollWidth > ball.clientWidth }))),
+      }));
+      assert.equal(layout.bodyText, (16 * percent) / 100, 'body text grows with the setting');
+      assert.ok(layout.pageWidth <= PHONE.width, `no sideways scrolling (page is ${layout.pageWidth}px wide)`);
+      assert.deepEqual(layout.tooWide, []);
+      for (const row of layout.rows) {
+        assert.equal(new Set(row.map(ball => ball.top)).size, 1, 'six balls on one line');
+        assert.ok(row.every(ball => !ball.clipped), 'ball text fits');
+      }
+    }));
+  }
+});
+
 test('the page is comfortable at desktop width', async t => {
   for (const colorScheme of ['light', 'dark']) {
     await t.test(colorScheme, () => withPage({ colorScheme, viewport: DESKTOP }, async ({ page }) => {
