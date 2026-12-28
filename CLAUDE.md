@@ -26,7 +26,9 @@ Leo's personal project: a one-page lotto number generator. The spec is `docs/SPE
 - The site stays one `index.html` with no dependencies. Tests live in separate files and test the code that is really inside `index.html`, not a copy of it.
 - Build the logic, then the screen.
 - Design: its own clean, friendly look, for a phone first. Don't copy PCSO's name, logo, colours or page design. No casino style, no flashing effects, nothing that pushes people to play more.
-- Open it in a real browser at 360 px and desktop width, in light and dark, and show Leo screenshots.
+- Open it in a real browser at 360 px and desktop width, and show Leo screenshots.
+- The look Leo asked for on 28 Dec 2026: simple, white or light, not styled like an AI product. One light look on every device (no dark version: Claude's reading of "make it white or light", his to overrule), white and near-black with one deep blue and a small gold detail, no sparkle icons.
+- The title, the description and the help line name the games (Lotto 6/42 to Ultra Lotto 6/58) and nothing else: not PCSO, not the country. PCSO stays where the spec names it (footer, prize note) and where the page says whose results the model learned from.
 
 ## Check your own work, as if someone else wrote it
 
