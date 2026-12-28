@@ -4,7 +4,7 @@ A one-page lotto number picker for five games: Lotto 6/42, Mega Lotto 6/45, Supe
 
 **Try it: https://smart-pick-flax.vercel.app**
 
-<img src="docs/screenshots/phone-first-visit.png" alt="AI Smart Pick on a phone: the list of five games, the Generate button and one ticket" width="250"> <img src="docs/screenshots/desktop-first-visit.png" alt="AI Smart Pick on a desktop: games on the left, the ticket and its chances on the right" width="560">
+<img src="docs/screenshots/phone-first-visit.png" alt="AI Smart Pick on a phone: the list of five games, the Generate button and one ticket" width="250"> <img src="docs/screenshots/desktop-first-visit.png" alt="AI Smart Pick on a desktop: games on the left, the ticket on the right" width="560">
 
 It is an unofficial helper for people who can't decide what numbers to play. It is not connected to PCSO.
 
