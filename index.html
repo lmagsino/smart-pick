@@ -400,5 +400,95 @@ function matchChance(game, m) {
 }
 </script>
 
+<!-- Screen: reads the settings, calls the logic above, updates the page. -->
+<script id="app">
+(() => {
+  "use strict";
+
+  const $ = id => document.getElementById(id);
+  const two = n => String(n).padStart(2, "0");
+  const tickets = n => (n === 1 ? "1 ticket" : `${n} tickets`);
+
+  const state = { game: GAMES[0], count: 1, lines: [] };
+
+  function buildGameButtons() {
+    for (const game of GAMES) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "game";
+      button.dataset.game = game.id;
+      const label = document.createElement("span");
+      label.className = "game-label";
+      label.textContent = game.label;
+      button.append(label);
+      button.addEventListener("click", () => {
+        if (state.game === game) return;
+        state.game = game;
+        generate();
+      });
+      $("games").append(button);
+    }
+  }
+
+  function step(change) {
+    const next = state.count + change;
+    if (next < 1 || next > MAX_LINES) return;
+    state.count = next;
+    generate();
+  }
+
+  function generate() {
+    try {
+      state.lines = generateLines(state.game, state.count);
+    } catch (error) {
+      // generateLines gives up after 1,000 failed sets. Show that instead of stale numbers.
+      state.lines = [];
+    }
+    render();
+  }
+
+  function ticketRow(line) {
+    const row = document.createElement("li");
+    row.className = "ticket";
+    for (const number of line) {
+      const ball = document.createElement("span");
+      ball.className = "ball";
+      ball.textContent = two(number);
+      row.append(ball);
+    }
+    return row;
+  }
+
+  function render() {
+    const { game, count, lines } = state;
+    // Buttons are updated in place, never rebuilt: a rebuilt button loses keyboard focus.
+    for (const button of $("games").children) {
+      button.setAttribute("aria-pressed", String(button.dataset.game === game.id));
+    }
+    $("count").textContent = count;
+    $("fewer").setAttribute("aria-disabled", String(count === 1));
+    $("more").setAttribute("aria-disabled", String(count === MAX_LINES));
+
+    $("result-game").textContent = game.name;
+    if (lines.length) {
+      $("result").replaceChildren(...lines.map(ticketRow));
+      $("live").textContent = `${tickets(count)} for ${game.label}: ${lines.map(line => line.map(two).join(" ")).join("; ")}.`;
+    } else {
+      const sorry = document.createElement("li");
+      sorry.className = "note";
+      sorry.textContent = "Couldn’t make a set. Press Generate again.";
+      $("result").replaceChildren(sorry);
+      $("live").textContent = sorry.textContent;
+    }
+  }
+
+  buildGameButtons();
+  $("fewer").addEventListener("click", () => step(-1));
+  $("more").addEventListener("click", () => step(1));
+  $("generate").addEventListener("click", generate);
+  generate();
+})();
+</script>
+
 </body>
 </html>
