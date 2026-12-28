@@ -8,7 +8,7 @@ Decided on 28 December 2026. Leo asked for the new name, a model trained on PCSO
 
 The site is called AI Smart Pick. The spec allows this: “Working name: Smart Pick. Rename freely.” The honesty statement and the footer disclaimer keep the spec’s wording, including the name “Smart Pick”.
 
-The browser title and the description say which games the site is for, so that a search for them finds it: “AI Smart Pick: unofficial number picker for PCSO lotto 6/42 to 6/58”. The line of help under the title does the same: “Can’t decide your numbers for PCSO lotto? Pick a game and press Generate.” Naming the games is description. The site still does not use PCSO’s name as its own, and the word “unofficial” is in the title.
+The browser title and the description say which games the site is for, so that a search for them finds it: “AI Smart Pick: number picker for lotto 6/42 to 6/58”. The line of help under the title is “Can’t decide your lotto numbers? Pick a game and press Generate.” The title, the description and the help line name the games and nothing else: not PCSO and not the country. PCSO is still named where the spec names it, in the footer disclaimer and in the note on prize amounts, and where the page says whose published results the model learned from.
 
 ## 2. A fifth game: 6/45
 
