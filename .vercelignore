@@ -1,0 +1,3 @@
+# Without this, Vercel serves every file in the repo, including the spec, tests and notes.
+/*
+!index.html

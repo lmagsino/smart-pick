@@ -54,3 +54,9 @@ test('the site is one file: no other HTML, CSS or JS outside tests', () => {
   const siteFiles = fs.readdirSync(ROOT).filter(name => /\.(html|css|js|mjs)$/.test(name));
   assert.deepEqual(siteFiles, ['index.html']);
 });
+
+test('a deploy publishes index.html and nothing else', () => {
+  const rules = fs.readFileSync(path.join(ROOT, '.vercelignore'), 'utf8')
+    .split('\n').map(line => line.trim()).filter(line => line && !line.startsWith('#'));
+  assert.deepEqual(rules, ['/*', '!index.html']);
+});
