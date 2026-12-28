@@ -408,6 +408,9 @@ function matchChance(game, m) {
   const $ = id => document.getElementById(id);
   const two = n => String(n).padStart(2, "0");
   const tickets = n => (n === 1 ? "1 ticket" : `${n} tickets`);
+  const grouped = n => Math.round(n).toLocaleString("en-US");
+  const oneIn = chance => `1 in ${grouped(1 / chance)}`;
+  const peso = amount => `₱${grouped(amount)}`;
 
   const state = { game: GAMES[0], count: 1, lines: [] };
 
@@ -420,7 +423,11 @@ function matchChance(game, m) {
       const label = document.createElement("span");
       label.className = "game-label";
       label.textContent = game.label;
-      button.append(label);
+      const odds = document.createElement("span");
+      odds.className = "game-odds";
+      odds.textContent = `1 in ${grouped(comb(game.max, PICK))}`;
+      button.append(label, odds);
+      button.setAttribute("aria-label", `${game.name}, jackpot odds ${odds.textContent}`);
       button.addEventListener("click", () => {
         if (state.game === game) return;
         state.game = game;
@@ -480,6 +487,37 @@ function matchChance(game, m) {
       $("result").replaceChildren(sorry);
       $("live").textContent = sorry.textContent;
     }
+    renderChances();
+  }
+
+  function prizeRow(game, matches) {
+    const row = document.createElement("tr");
+    row.dataset.match = matches;
+    const head = document.createElement("th");
+    head.scope = "row";
+    head.textContent = `${matches} numbers`;
+    const prize = document.createElement("td");
+    prize.className = "prize";
+    prize.textContent = peso(game.prizes[matches]);
+    const odds = document.createElement("td");
+    odds.className = "odds";
+    odds.textContent = oneIn(matchChance(game, matches));
+    row.append(head, prize, odds);
+    return row;
+  }
+
+  function renderChances() {
+    const { game, count } = state;
+    const anyPrize = anyPrizeChance(game, count);
+    const matches = Object.keys(game.prizes).map(Number);
+    $("chances-for").textContent = `${tickets(count)} on ${game.name}`;
+    $("jackpot-chance").textContent = `1 in ${grouped(comb(game.max, PICK) / count)}`;
+    $("any-chance").textContent = `about ${oneIn(anyPrize)}`;
+    $("any-percent").textContent = `${(anyPrize * 100).toFixed(2)}%`;
+    $("share-note").hidden = count === 1;
+    $("small-prize-note").textContent = `Nearly all of these prizes are the ${matches[0]}-match prize, ${peso(game.prizes[matches[0]])} on ${game.label}.`;
+    $("prizes").tBodies[0].replaceChildren(...matches.map(m => prizeRow(game, m)));
+    $("rule-high").textContent = `On ${game.label}, at least ${game.minHigh} of the six numbers are ${HIGH_FROM} or higher.`;
   }
 
   buildGameButtons();
