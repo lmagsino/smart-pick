@@ -76,5 +76,7 @@ const honestyStatement = quote('Honesty statement, shown in the How it works sec
 const footerDisclaimer = quote('Footer disclaimer:');
 
 const referenceCode = SPEC.match(/```js\n([\s\S]*?)```/)[1];
+// The one function of the reference code that has changed: section 9 of the changes file.
+const changedGenerateLines = CHANGES.match(/```js\n([\s\S]*?)```/)[1];
 
-module.exports = { games, ruleCases, oneTicketOdds, anyPrize, fiveRandom, allowed, candidates, honestyStatement, footerDisclaimer, referenceCode };
+module.exports = { games, ruleCases, oneTicketOdds, anyPrize, fiveRandom, allowed, candidates, honestyStatement, footerDisclaimer, referenceCode, changedGenerateLines };

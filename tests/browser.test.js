@@ -618,7 +618,7 @@ test('switching games while on 5 tickets always shows 5 valid tickets', () => wi
 }));
 
 test(`a new set appears within ${SPEED_LIMIT_MS} ms of pressing Generate`, async t => {
-  // 5 tickets is the slowest set to make. 1 and 4 tickets are where the model compares the most sets and the largest sets.
+  // 5 tickets needs the most draws for one set. 1 and 4 tickets are where the model compares the most sets and the largest sets.
   for (const [id, count] of [['6-42', 5], ['6-58', 5], ['6-42', 4], ['6-42', 1]]) {
     await t.test(`${id} × ${count}, 300 presses`, () => withPage({}, async ({ page }) => {
       await page.click(gameButton(id));

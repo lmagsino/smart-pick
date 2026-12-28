@@ -10,10 +10,20 @@ const SETS_PER_CASE = 10_000;
 const UNIFORMITY_TICKETS = 400_000;
 const LOW_BAND = [11.3, 11.9]; // percent of tickets, numbers 1 to 31
 const HIGH_BAND = [21.6, 22.2]; // percent of tickets, numbers 32 to 42
+const EARLY_STOP_SETS = 2_000;
+// The spec's own code goes past this for one set of five in nine on 6/42. With the check of
+// docs/SPEC-CHANGES.md section 9, the most in 100,000 sets was 150.
+const MOST_DRAWS_PER_SET = 300;
+const MAKE_UP_SETS = 10_000;
+const MAKE_UP_CHUNK = 2_500; // sets per subtest: one long synchronous test with this many random numbers crashes Node's test runner
+// Chi-square with 5 degrees of freedom passes 40 by chance about once in 7 million runs.
+const MAKE_UP_LIMIT = 40;
 
 const gameFor = (logic, label) => logic.GAMES.find(game => game.label === label);
 const oneIn = chance => `1 in ${Math.round(1 / chance).toLocaleString('en-US')}`;
 const percent = chance => `${(chance * 100).toFixed(2)}%`;
+// The logic with every drawLine call reported to onDraw, which gets the numbers still free.
+const withDrawSpy = onDraw => loadLogic({ onDraw }, 'const draw = drawLine; drawLine = pool => { onDraw(pool); return draw(pool); };');
 
 test('comb(42,6), comb(45,6), comb(49,6), comb(55,6) and comb(58,6)', () => {
   const { comb } = loadLogic();
@@ -111,6 +121,74 @@ test(`${SETS_PER_CASE.toLocaleString('en-US')} generated sets per game and ticke
   }
 });
 
+test('generateLines never draws a ticket for a set that can no longer be finished', async t => {
+  const current = {};
+  const hopeless = [];
+  const logic = withDrawSpy(pool => {
+    const { game, count } = current;
+    const ticketsLeft = count - (game.max - pool.length) / logic.PICK;
+    const highLeft = pool.filter(n => n >= logic.HIGH_FROM).length;
+    if (highLeft < game.minHigh * ticketsLeft) hopeless.push(`${highLeft} from ${logic.HIGH_FROM} up left for ${ticketsLeft} tickets`);
+  });
+  for (const game of logic.GAMES) {
+    for (let count = 1; count <= logic.MAX_LINES; count++) {
+      await t.test(`${game.label} × ${count}`, () => {
+        Object.assign(current, { game, count });
+        hopeless.length = 0;
+        for (let i = 0; i < EARLY_STOP_SETS; i++) logic.generateLines(game, count);
+        assert.equal(hopeless.length, 0, `${hopeless.length} hopeless draws, the first with ${hopeless[0]}`);
+      });
+    }
+  }
+});
+
+test(`no set takes more than ${MOST_DRAWS_PER_SET} draws`, async t => {
+  let draws = 0;
+  const logic = withDrawSpy(() => { draws++; });
+  for (const game of logic.GAMES) {
+    for (let count = 1; count <= logic.MAX_LINES; count++) {
+      await t.test(`${game.label} × ${count}`, () => {
+        let most = 0;
+        for (let i = 0; i < EARLY_STOP_SETS; i++) {
+          draws = 0;
+          logic.generateLines(game, count);
+          most = Math.max(most, draws);
+        }
+        assert.ok(most <= MOST_DRAWS_PER_SET, `one set took ${most} draws`);
+      });
+    }
+  }
+});
+
+// Giving up a hopeless set early must not change WHICH sets come out. A set of five on 6/42 uses 10 or
+// 11 of the 11 numbers from 32 up, so at most one ticket holds three of them. Which ticket that is
+// shows a wrong shortcut at once: one that never starts a set again moves the first share from 20% to 30%.
+test('sets of five on 6/42 are made up as they are by the spec\'s own code', async t => {
+  const fromSpec = new Function('crypto', `${spec.referenceCode}\nreturn { GAMES, HIGH_FROM, generateLines };`)(globalThis.crypto);
+  const tallies = {};
+  for (const [name, logic] of [['the page', loadLogic()], ['the spec', fromSpec]]) {
+    const game = gameFor(logic, '6/42');
+    const where = tallies[name] = new Array(6).fill(0); // the 1st to the 5th ticket, then none
+    for (let done = 0; done < MAKE_UP_SETS; done += MAKE_UP_CHUNK) {
+      await t.test(`${name}, sets ${done + 1} to ${done + MAKE_UP_CHUNK}`, () => {
+        for (let i = 0; i < MAKE_UP_CHUNK; i++) {
+          const three = logic.generateLines(game, 5).findIndex(line => line.filter(n => n >= logic.HIGH_FROM).length === 3);
+          where[three === -1 ? 5 : three]++;
+        }
+      });
+    }
+  }
+  const page = tallies['the page'], original = tallies['the spec'];
+  let chiSquare = 0;
+  for (let i = 0; i < page.length; i++) {
+    const expected = (page[i] + original[i]) / 2;
+    chiSquare += ((page[i] - expected) ** 2 + (original[i] - expected) ** 2) / expected;
+  }
+  const shares = counts => counts.map(n => `${((n / MAKE_UP_SETS) * 100).toFixed(1)}%`).join(' ');
+  console.log(`  ticket holding three numbers from 32 up, 1st to 5th, then none: the page ${shares(page)}   the spec ${shares(original)}   chi-square ${chiSquare.toFixed(1)}`);
+  assert.ok(chiSquare < MAKE_UP_LIMIT, `chi-square ${chiSquare.toFixed(1)}`);
+});
+
 test(`over ${UNIFORMITY_TICKETS.toLocaleString('en-US')} single 6/42 tickets every number lands in its band`, () => {
   const logic = loadLogic();
   const game = gameFor(logic, '6/42');
@@ -150,11 +228,18 @@ test('anyPrizeChance produces the spec\'s any-prize table', () => {
   }
 });
 
-// The GAMES rows are data and follow docs/SPEC-CHANGES.md (checked above). Every function is the spec's.
-test('the logic in index.html is the spec\'s reference code, unchanged apart from the GAMES rows', () => {
+// The GAMES rows are data and follow docs/SPEC-CHANGES.md (checked above). Every function is the spec's,
+// except that generateLines has the check that section 9 of the changes file adds.
+test('the logic in index.html is the spec\'s reference code, apart from the GAMES rows and the one check added to generateLines', () => {
   const withoutRows = code => code.trim().replace(/const GAMES = \[\n(  \{.*\},\n)+\];/, 'const GAMES = [];');
   assert.notEqual(withoutRows(spec.referenceCode), spec.referenceCode.trim(), 'the GAMES rows were found');
-  assert.equal(withoutRows(logicSource()), withoutRows(spec.referenceCode));
+  const start = spec.referenceCode.indexOf('function generateLines(');
+  const original = spec.referenceCode.slice(start, spec.referenceCode.indexOf('\n}\n', start) + 2);
+  const changed = spec.changedGenerateLines.trim();
+  const added = changed.split('\n').filter(line => !original.split('\n').includes(line));
+  assert.equal(added.length, 3, 'the change adds two lines of comment and one of code');
+  assert.equal(changed.split('\n').filter(line => !added.includes(line)).join('\n'), original, 'and keeps every line of the spec\'s function, in order');
+  assert.equal(withoutRows(logicSource()), withoutRows(spec.referenceCode.replace(original, () => changed)));
 });
 
 test('Math.random is never used', () => {

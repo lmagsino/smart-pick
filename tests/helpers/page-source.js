@@ -26,15 +26,15 @@ const logicSource = () => block('logic');
 const modelSource = () => block('model');
 
 // Runs the logic block with nothing but `crypto` (and `Math`) in reach, so a
-// reference to the screen (document, window, localStorage) fails here.
-function loadLogic(overrides = {}) {
+// reference to the screen (document, window, localStorage) fails here. `patch` is code
+// run after the block, for a test that needs to replace one of its functions.
+function loadLogic(overrides = {}, patch = '') {
   const scope = { crypto: globalThis.crypto, Math, ...overrides };
-  const body = `${logicSource()}\nreturn { ${EXPORTS.join(', ')} };`;
+  const body = `${logicSource()}\n${patch}\nreturn { ${EXPORTS.join(', ')} };`;
   return new Function(...Object.keys(scope), body)(...Object.values(scope));
 }
 
-// The model block runs on top of the logic block, as it does in the page. `patch` is code
-// run after both, for a test that needs to replace one of their functions.
+// The model block runs on top of the logic block, as it does in the page. `patch` as above, run after both.
 function loadModel(overrides = {}, patch = '') {
   const scope = { crypto: globalThis.crypto, Math, ...overrides };
   const body = `${logicSource()}\n${modelSource()}\n${patch}\nreturn { ${[...EXPORTS, ...MODEL_EXPORTS].join(', ')} };`;

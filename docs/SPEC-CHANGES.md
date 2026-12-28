@@ -67,7 +67,7 @@ Still out of scope, and still never claimed: forecasting draws, and treating any
 
 On each press the page:
 
-1. makes several sets with the spec’s `generateLines`, unchanged, so every ticket still passes R1 to R4 and M1;
+1. makes several sets with the spec’s `generateLines`, which has the one check of section 9 added, so every ticket still passes R1 to R4 and M1;
 2. adds up the weights of each set’s numbers;
 3. shows the set with the lowest total.
 
@@ -92,9 +92,9 @@ The middle column is judged by draws the model did not learn from. For tickets m
 
 Fewer sets are compared for more tickets because a large set uses most of the numbers and leaves little to choose, and because making one takes longer. On 6/42 the middle column is 88 for 16 sets of two, 91 for 8 sets of three and 93 for 4 sets of four.
 
-The page still has to answer within 50 ms. Pressed one at a time, the slowest of 8,000 single-ticket presses took 7 ms, where the first version took 3 ms. A script that fires thousands of presses without a pause is different: the browser has four times as many used random numbers to clear away, and about one press in 400 takes 20 to 30 ms. The slowest press of all is still a single set of five on 6/42, which the model does not touch.
+The page still has to answer within 50 ms. Pressed one at a time, the slowest of 8,000 single-ticket presses took 7 ms, where the first version took 3 ms. A script that fires thousands of presses without a pause is different: the browser has four times as many used random numbers to clear away, and about one press in 400 takes 20 to 30 ms. The slowest press of all was then a single set of five on 6/42, which the model does not touch. Section 9 has since made that case as quick as the others.
 
-With five tickets one set is made and nothing is compared: judged by draws the model did not learn from, comparing sets of five lowered how much their numbers are played by only 1 to 2 points in 100, and on 6/42 a set of five is the slowest thing the generator makes. The page says so in that case instead of naming the model.
+With five tickets one set is made and nothing is compared: judged by draws the model did not learn from, comparing sets of five lowered how much their numbers are played by only 1 to 2 points in 100. When this was decided, a set of five on 6/42 was also the slowest thing the generator made. Section 9 has changed that, and the count stays at one: the gain is that small, and the counts are Leo’s choice. The page says so in that case instead of naming the model.
 
 One sentence of the spec no longer holds for the page: “Every allowed combination is equally likely to be generated.” It still holds for `generateLines`, and the acceptance test over 400,000 tickets still runs against `generateLines`. The page now leans toward sets that fewer people play. It stays random on purpose: if the page always showed the same least-played numbers, everyone using it would be playing them.
 
@@ -131,6 +131,60 @@ Leo asked for a look that is simple, white or light, and not styled like an AI p
 - White cards on a paper-white page, near-black text, one deep blue for the main button and the selected game, and one small gold detail. No sparkle icons and no chat bubble.
 - Leo pointed to white, red, yellow and blue. The site uses white, a deep blue and a little gold, in its own shades, and no red. The spec’s rule stands: it does not use PCSO’s logo or page design, and it is not made to look like PCSO’s site.
 
+## 9. The generator gives up a hopeless set at once
+
+The spec’s generator makes the tickets of a set one after another. For each ticket it draws up to 200 times. If none of the 200 passes the rules, it throws the whole set away and starts again. The spec names when: “This happens on 6/42 with 5 tickets when earlier tickets have used up the numbers from 32 up.” Five tickets need 10 of the 11 numbers from 32 to 42, so about one set in three runs into it, and each time 200 draws go to a ticket that cannot exist.
+
+One check is added to `generateLines`. Before it draws a ticket, it counts the numbers from 32 up that are still free. If they cannot cover every ticket still to make, it starts the set again at once. The function is now:
+
+```js
+function generateLines(game, count) {
+  const all = Array.from({ length: game.max }, (_, i) => i + 1);
+  for (let attempt = 0; attempt < 1000; attempt++) {
+    const used = new Set();
+    const lines = [];
+    while (lines.length < count) {
+      const pool = all.filter(x => !used.has(x));
+      // Not in the spec's code: docs/SPEC-CHANGES.md, section 9. Too few numbers from 32 up are left for the
+      // tickets still to make, so this set cannot be finished. Stopping here changes no set that comes out.
+      if (pool.filter(x => x >= HIGH_FROM).length < game.minHigh * (count - lines.length)) break;
+      let line = null;
+      for (let t = 0; t < 200 && !line; t++) {
+        const c = drawLine(pool);
+        if (passesRules(c, game)) line = c;
+      }
+      if (!line) break; // dead end: start the whole set again
+      line.forEach(x => used.add(x));
+      lines.push(line);
+    }
+    if (lines.length === count) return lines;
+  }
+  throw new Error("Could not generate tickets");
+}
+```
+
+The sets that come out are the same. A set that the new check gives up could never have been finished, so the spec’s code would have thrown it away too, only later. Every finished set keeps the chance it had, and “Every allowed combination is equally likely to be generated” still holds for `generateLines`. A shortcut that looks similar does not have this property: accepting only tickets that leave enough numbers from 32 up, so that no set is ever started again, changes which sets come out. `tests/logic.test.js` compares the sets with those of the spec’s own code, and checks that the generator never draws for a set that cannot be finished.
+
+What changes is the work. Tickets drawn to make one set of five on 6/42, over 100,000 sets each:
+
+| Generator | Average | Middle set | 1 set in 1,000 needs more than | Most |
+| --- | --- | --- | --- | --- |
+| The spec’s code | 127 | 22 | 1,310 | 2,397 |
+| With the check | 21 | 18 | 82 | 150 |
+
+On the screen the difference is small, because drawing a ticket is quick. 5,000 presses of Generate with five tickets on 6/42, pressed one at a time, in each row:
+
+| Generator | Processor | Average press | 1 press in 100 takes more than | Slowest press |
+| --- | --- | --- | --- | --- |
+| The spec’s code | as it is | 0.70 ms | 4.8 ms | 24 ms |
+| With the check | as it is | 0.36 ms | 1.9 ms | 12 ms |
+| The spec’s code | slowed 6 times, like a cheap phone | 4.7 ms | 20 ms | 35 ms |
+| With the check | slowed 6 times, like a cheap phone | 2.8 ms | 7.4 ms | 16 ms |
+
+No press in any row took longer than the spec’s 50 ms, so the check takes away the long sets, not a broken limit. By the cost of a draw measured here, the longest set, 2,397 draws, would take about 45 ms on the slowed processor: close to the limit, and past it on anything slower. That is an estimate, not a measurement. With the check the longest set is 150 draws.
+
+Leo was asked on 28 December 2026 whether to change the spec’s generator for this case. He answered yes to a message that also asked about a deploy, and Claude took the yes as covering both. How it is done is Claude’s choice, his to overrule.
+
 ## What has not changed
 
-The four rules and the no-shared-numbers rule, the reference code for the logic, the random source, the chances and the way each figure is written, the one-file site with no dependencies and no network requests, and everything in the spec’s “Out of scope” list except the single exception in section 4.
+The four rules and the no-shared-numbers rule, the reference code for the logic apart from the one check in section 9, the random source, the chances and the way each figure is written, the one-file site with no dependencies and no network requests, and everything in the spec’s “Out of scope” list except the single exception in section 4.

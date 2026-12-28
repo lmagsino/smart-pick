@@ -371,7 +371,7 @@ footer p { max-width: 30rem; margin: 0 auto; }
   <p>Unofficial tool, not connected to PCSO. For adults 18 and over. Lotto is a game of chance. Play only with money you can afford to lose.</p>
 </footer>
 
-<!-- Logic: the reference code from docs/SPEC.md. Only the GAMES rows differ from it: see docs/SPEC-CHANGES.md. Pure functions, no screen code. -->
+<!-- Logic: the reference code from docs/SPEC.md. Only the GAMES rows and one check in generateLines differ from it: see docs/SPEC-CHANGES.md. Pure functions, no screen code. -->
 <script id="logic">
 const GAMES = [
   { id: "6-42", label: "6/42", name: "Lotto 6/42", max: 42, minHigh: 2, prizes: { 3: 20, 4: 820, 5: 48000 } },
@@ -439,6 +439,9 @@ function generateLines(game, count) {
     const lines = [];
     while (lines.length < count) {
       const pool = all.filter(x => !used.has(x));
+      // Not in the spec's code: docs/SPEC-CHANGES.md, section 9. Too few numbers from 32 up are left for the
+      // tickets still to make, so this set cannot be finished. Stopping here changes no set that comes out.
+      if (pool.filter(x => x >= HIGH_FROM).length < game.minHigh * (count - lines.length)) break;
       let line = null;
       for (let t = 0; t < 200 && !line; t++) {
         const c = drawLine(pool);
@@ -478,7 +481,7 @@ function matchChance(game, m) {
 const MODEL = {"draws":642,"weights":[0.13,0.064,0.292,0.195,0.336,0.268,0.349,0.38,0.461,0.35,0.36,0.442,0.218,0.135,0.261,0.12,0.194,0.243,0.368,0.158,0.169,0.187,0.133,0.217,0.256,0.144,0.256,0.276,0.218,0.149,-0.023,-0.344,-0.169,-0.253,-0.193,-0.303,-0.177,-0.301,-0.3,-0.248,-0.271,-0.028,-0.359,-0.25,-0.079,-0.397,-0.323,-0.36,-0.327,-0.38,-0.476,-0.346,-0.439,-0.356,-0.139,-0.125,-0.32,-0.047],"check":{"trainedOn":449,"testedOn":193,"trainedTo":"2026-09-20","correlation":-0.68,"leastPlayedThird":1.49,"mostPlayedThird":0.67,"halvesAgree":0.96}};
 
 // Sets compared, by tickets in a set. More would show the same few numbers on every press.
-// Five tickets get no comparison: one set uses most of the numbers and is the slowest to make.
+// Five tickets get no comparison: one set uses most of the numbers, so there is little left to choose.
 const SETS_COMPARED = [32, 16, 8, 4, 1];
 
 function candidateCount(count) {
@@ -503,7 +506,7 @@ function setPlayRate(game, lines) {
   return numbers.reduce((sum, number) => sum + playRate(game, number), 0) / numbers.length;
 }
 
-// Makes several sets with generateLines, unchanged, and keeps the one the model rates least played.
+// Makes several sets with generateLines and keeps the one the model rates least played.
 function pickLeastPlayed(game, count) {
   let best = null;
   for (let i = candidateCount(count); i > 0; i--) {
