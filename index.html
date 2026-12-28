@@ -477,6 +477,7 @@ function matchChance(game, m) {
     $("more").setAttribute("aria-disabled", String(count === MAX_LINES));
 
     $("result-game").textContent = game.name;
+    $("copy-status").textContent = "";
     if (lines.length) {
       $("result").replaceChildren(...lines.map(ticketRow));
       $("live").textContent = `${tickets(count)} for ${game.label}: ${lines.map(line => line.map(two).join(" ")).join("; ")}.`;
@@ -520,7 +521,24 @@ function matchChance(game, m) {
     $("rule-high").textContent = `On ${game.label}, at least ${game.minHigh} of the six numbers are ${HIGH_FROM} or higher.`;
   }
 
+  function copyNumbers() {
+    const lines = state.lines;
+    if (!lines.length) return;
+    const text = lines.map(line => line.map(two).join("-")).join("\n");
+    let writing;
+    try {
+      writing = Promise.resolve(navigator.clipboard.writeText(text));
+    } catch (error) {
+      // No clipboard at all (an insecure page, an old browser) throws here instead of rejecting.
+      writing = Promise.reject(error);
+    }
+    // The clipboard answers later. If a new set arrived meanwhile, "Copied" would describe the wrong numbers.
+    const report = message => { if (state.lines === lines) $("copy-status").textContent = message; };
+    writing.then(() => report("Copied"), () => report("Couldn’t copy. Please copy the numbers by hand."));
+  }
+
   buildGameButtons();
+  $("copy").addEventListener("click", copyNumbers);
   $("fewer").addEventListener("click", () => step(-1));
   $("more").addEventListener("click", () => step(1));
   $("generate").addEventListener("click", generate);
