@@ -527,10 +527,11 @@ test('switching games while on 5 tickets always shows 5 valid tickets', () => wi
 }));
 
 test(`a new set appears within ${SPEED_LIMIT_MS} ms of pressing Generate`, async t => {
-  for (const id of ['6-42', '6-58']) {
-    await t.test(`${id} × 5, 300 presses`, () => withPage({}, async ({ page }) => {
+  // 5 tickets is the slowest set to make. 1 and 4 tickets are where the model compares the most sets and the largest sets.
+  for (const [id, count] of [['6-42', 5], ['6-58', 5], ['6-42', 4], ['6-42', 1]]) {
+    await t.test(`${id} × ${count}, 300 presses`, () => withPage({}, async ({ page }) => {
       await page.click(gameButton(id));
-      await setCount(page, 5);
+      await setCount(page, count);
       const timing = await page.evaluate(async () => {
         const button = document.querySelector('#generate');
         let handler = 0;
@@ -555,7 +556,7 @@ test(`a new set appears within ${SPEED_LIMIT_MS} ms of pressing Generate`, async
         }
         return { handler, painted };
       });
-      console.log(`  ${id} × 5: slowest press to updated page ${timing.handler.toFixed(1)} ms, slowest press to painted frame ${timing.painted.toFixed(1)} ms`);
+      console.log(`  ${id} × ${count}: slowest press to updated page ${timing.handler.toFixed(1)} ms, slowest press to painted frame ${timing.painted.toFixed(1)} ms`);
       assert.ok(timing.handler < SPEED_LIMIT_MS, `handler ${timing.handler} ms`);
       assert.ok(timing.painted < SPEED_LIMIT_MS, `painted ${timing.painted} ms`);
     }));
@@ -783,7 +784,10 @@ test('the line under the tickets describes the set that is on screen', async t =
           const { rows, live } = await readState(page);
           const figure = expectedFigure(game, rows);
           assert.equal(await text(page, '#pick-figure'), figure);
-          assert.equal(await text(page, '#pick-how'), `The AI model compared ${spec.candidates[count]} random ${compared} and kept the one fewer people play. ${SAME_CHANCE}`);
+          const how = spec.candidates[count] > 1
+            ? `The AI model compared ${spec.candidates[count]} random ${compared} and kept the one fewer people play.`
+            : `With ${count} tickets there is too little left to choose from, so the AI model did not choose this set.`;
+          assert.equal(await text(page, '#pick-how'), `${how} ${SAME_CHANCE}`);
           assert.ok(live.endsWith(`${figure}.`), 'the announcement carries the same figure');
         }
       }));
@@ -826,6 +830,63 @@ test('“How it works” explains the model with the trained model’s own figur
   assert.ok(how.includes('The model cannot tell which numbers will be drawn. No model can.'), 'what it cannot do');
   assert.ok(how.includes('AI also wrote the code for this tool.'));
 }));
+
+test('the chart in “How it works” is the model’s own figures, with the numbers on screen marked', async t => {
+  for (const [id, count] of [['6-42', 1], ['6-45', 3], ['6-58', 5]]) {
+    await t.test(`${id} × ${count}`, () => withPage({}, async ({ page }) => {
+      const game = gameById(id);
+      if (id !== '6-42') await page.click(gameButton(id));
+      await setCount(page, count);
+      await page.click('#how summary');
+      const average = mean(WEIGHTS.slice(0, game.max).map(Math.exp));
+      const rates = WEIGHTS.slice(0, game.max).map(weight => Math.exp(weight) / average);
+      const top = Math.max(...rates);
+      const ranked = rates.map((rate, i) => ({ rate, number: String(i + 1).padStart(2, '0') })).sort((a, b) => b.rate - a.rate).map(entry => entry.number);
+      const summary = `Most played: ${ranked.slice(0, 3).join(', ')}. Least played: ${ranked.slice(-3).reverse().join(', ')}.`;
+
+      for (let press = 0; press < 3; press++) {
+        await page.click('#generate');
+        const { rows } = await readState(page);
+        const chart = await page.evaluate(() => {
+          const bars = document.querySelector('#bars');
+          const plot = bars.getBoundingClientRect();
+          return {
+            title: document.querySelector('#chart-title').textContent,
+            summary: document.querySelector('#chart-summary').textContent,
+            label: bars.getAttribute('aria-label'),
+            role: bars.getAttribute('role'),
+            averageLine: parseFloat(getComputedStyle(bars, '::after').bottom) / plot.height,
+            columns: [...bars.children].map((column, i) => ({
+              number: String(i + 1),
+              yours: column.classList.contains('yours'),
+              height: parseFloat(getComputedStyle(column, '::before').height) / plot.height,
+              dot: getComputedStyle(column, '::after').content !== 'none',
+              title: column.title,
+              width: column.getBoundingClientRect().width,
+            })),
+            ticks: [...document.querySelectorAll('#ticks b')].map(tick => tick.textContent),
+          };
+        });
+        assert.equal(chart.title, `How much each ${game.label} number is played`);
+        assert.equal(chart.summary, `${summary} This is about what people play, not about what gets drawn.`);
+        assert.equal(chart.role, 'img');
+        assert.ok(chart.label.includes(summary), 'the same facts are given as text for screen readers');
+        assert.equal(chart.columns.length, game.max, 'one column per number');
+        assert.deepEqual(chart.columns.filter(column => column.yours).map(column => column.number.padStart(2, '0')), rows.flat().sort(), 'your numbers, and only yours, are marked');
+        assert.ok(Math.abs(chart.averageLine - 1 / top) < 0.02, `the average line sits at the average (${chart.averageLine})`);
+        chart.columns.forEach((column, i) => {
+          assert.ok(Math.abs(column.height - rates[i] / top) < 0.02, `number ${i + 1}: column height ${column.height} against ${rates[i] / top}`);
+          assert.equal(column.dot, column.yours, `number ${i + 1}: a dot marks your numbers, so colour is not the only cue`);
+          assert.ok(column.width >= 2, `number ${i + 1}: column is ${column.width}px wide`);
+          const percent = Math.round((rates[i] - 1) * 100);
+          const versus = percent === 0 ? 'about as much as average' : `about ${Math.abs(percent)}% ${percent < 0 ? 'less' : 'more'} than average`;
+          assert.equal(column.title, `${String(i + 1).padStart(2, '0')}: played ${versus}`);
+        });
+        assert.deepEqual(chart.ticks, ['1', '10', '20', '30', '40', '50'].filter(tick => Number(tick) <= game.max));
+      }
+    }));
+  }
+});
 
 test('nothing on the page waits or pretends to think before showing numbers', () => withPage({}, async ({ page }) => {
   await setCount(page, 5);

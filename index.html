@@ -22,6 +22,7 @@
   --on-accent-muted: #dff0ea;
   --tint: #e2efe9;
   --tint-line: #b9d3c9;
+  --bar: #84948c;
   --focus: #1d6b59;
   --rounded: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
@@ -38,6 +39,7 @@
     --on-accent-muted: #17352c;
     --tint: #24332e;
     --tint-line: #3d564d;
+    --bar: #6f8078;
     --focus: #9be0cb;
   }
 }
@@ -228,6 +230,24 @@ details[open] summary::after { content: "−"; }
 .how-body h3 { margin-top: 6px; font-size: 1rem; line-height: 1.3; }
 .honesty { padding: 12px; background: var(--tint); border-radius: 12px; font-weight: 600; }
 
+/* One thin column per number. Your numbers are darker and carry a dot, so colour is not the only cue. */
+.chart { margin: 4px 0; }
+.chart figcaption { font-size: 0.875rem; font-weight: 700; }
+.bars { position: relative; display: flex; align-items: flex-end; gap: 1px; height: 84px; margin-top: 12px; border-bottom: 1px solid var(--control-line); }
+.bars::after { content: ""; position: absolute; left: 0; right: 0; bottom: var(--average); border-top: 1.5px dashed var(--muted); }
+.bar { position: relative; flex: 1; min-width: 0; height: 100%; display: flex; align-items: flex-end; }
+.bar::before { content: ""; width: 100%; height: var(--height); background: var(--bar); border-radius: 2px 2px 0 0; }
+.bar.yours::before { background: var(--accent); }
+.bar.yours::after { content: ""; position: absolute; left: 50%; bottom: -8px; width: 4px; height: 4px; margin-left: -2px; background: var(--accent); border-radius: 50%; }
+.ticks { display: flex; gap: 1px; height: 1.25rem; margin-top: 10px; color: var(--muted); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.ticks span { position: relative; flex: 1; min-width: 0; }
+.ticks b { position: absolute; left: 50%; transform: translateX(-50%); font-weight: 400; }
+.legend { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 2px; color: var(--muted); font-size: 0.8125rem; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 10px; height: 10px; background: var(--bar); border-radius: 2px; }
+.legend .yours i { background: var(--accent); }
+.legend .average i { height: 0; background: none; border-top: 1.5px dashed var(--muted); border-radius: 0; }
+
 footer { margin-top: 20px; color: var(--muted); font-size: 0.8125rem; text-align: center; }
 footer p { max-width: 30rem; margin: 0 auto; }
 
@@ -308,13 +328,12 @@ footer p { max-width: 30rem; margin: 0 auto; }
         <div><dt>Any prize</dt><dd><span id="any-chance"></span> <span class="percent">(<span id="any-percent"></span>)</span></dd></div>
       </dl>
       <p id="share-note" class="note" hidden>Your tickets share no numbers, which slightly raises the chance of at least one prize.</p>
-      <p id="small-prize-note" class="note"></p>
       <table id="prizes">
         <caption>Odds for one ticket</caption>
         <thead><tr><th scope="col">Matches</th><th scope="col">Prize</th><th scope="col" class="odds">Odds</th></tr></thead>
         <tbody></tbody>
       </table>
-      <p class="note">The prizes for 4 and 5 matches are shared, so they change every draw. “About” is what a winner got in a typical 2026 draw. Based on prizes as listed by PCSO, check PCSO for current amounts.</p>
+      <p class="note">Nearly all prizes are the <span id="small-prize"></span> one. The other two are shared among the winners, so “about” is a typical 2026 amount. These are prizes as listed by PCSO, check PCSO for current amounts.</p>
     </section>
 
     <details id="how" class="card">
@@ -322,12 +341,19 @@ footer p { max-width: 30rem; margin: 0 auto; }
       <div class="how-body">
         <p class="honesty">Every combination has the same chance of being drawn. Smart Pick cannot change that. It avoids number patterns that many people play, so a jackpot is less likely to be shared, and it gives you tickets that share no numbers.</p>
         <h3>The AI model</h3>
-        <p>PCSO publishes how many tickets won each prize in every draw. When many tickets win, the numbers drawn are ones many people play. A small machine-learning model went through <span id="model-draws"></span> draws from 2026 and learned how much each number is played.</p>
-        <p>Each time you press Generate, your device makes several random sets and the model keeps the one fewer people play.</p>
+        <p>PCSO publishes how many tickets won in every draw. When many win, the numbers drawn are ones many people play. A small machine-learning model went through <span id="model-draws"></span> draws from 2026 and learned how much each number is played.</p>
+        <figure class="chart">
+          <figcaption id="chart-title"></figcaption>
+          <div id="bars" class="bars" role="img"></div>
+          <div id="ticks" class="ticks" aria-hidden="true"></div>
+          <p class="legend" aria-hidden="true"><span class="yours"><i></i>your numbers</span><span><i></i>other numbers</span><span class="average"><i></i>average</span></p>
+          <p id="chart-summary" class="note"></p>
+        </figure>
+        <p>Each time you press Generate, your device makes up to 8 random sets and the model keeps the one fewer people play.</p>
         <p id="model-check"></p>
         <p>The model cannot tell which numbers will be drawn. No model can.</p>
         <h3>The four rules</h3>
-        <p>A ticket is shown only if it passes four rules. They skip combinations that many people play.</p>
+        <p>Every ticket also passes four rules. They skip combinations that many people play.</p>
         <ol>
           <li><strong>High numbers.</strong> <span id="rule-high"></span> Many people play birthdays, which crowd the numbers 1 to 31.</li>
           <li><strong>No sequences.</strong> No five numbers are equally spaced, such as 5, 10, 15, 20, 25.</li>
@@ -335,9 +361,8 @@ footer p { max-width: 30rem; margin: 0 auto; }
           <li><strong>No times tables.</strong> No five numbers come from the same times table, 5 or higher, such as 7, 14, 28, 35, 42.</li>
         </ol>
         <p>Tickets made together share no numbers. On average they win the same number of small prizes. It is only less likely that every ticket loses.</p>
-        <h3>Prizes</h3>
+        <h3>Good to know</h3>
         <p>The jackpot and the prizes for 4 and 5 matches are shared equally among the tickets that win them, so fewer winners means more for each. The prize for 3 matches is a fixed amount.</p>
-        <h3>Your device</h3>
         <p>The numbers come from your device’s secure random generator. Nothing you do here leaves your device. AI also wrote the code for this tool.</p>
       </div>
     </details>
@@ -455,9 +480,10 @@ function matchChance(game, m) {
 const MODEL = {"draws":642,"weights":[0.13,0.064,0.292,0.195,0.336,0.268,0.349,0.38,0.461,0.35,0.36,0.442,0.218,0.135,0.261,0.12,0.194,0.243,0.368,0.158,0.169,0.187,0.133,0.217,0.256,0.144,0.256,0.276,0.218,0.149,-0.023,-0.344,-0.169,-0.253,-0.193,-0.303,-0.177,-0.301,-0.3,-0.248,-0.271,-0.028,-0.359,-0.25,-0.079,-0.397,-0.323,-0.36,-0.327,-0.38,-0.476,-0.346,-0.439,-0.356,-0.139,-0.125,-0.32,-0.047],"check":{"trainedOn":449,"testedOn":193,"trainedTo":"2026-09-20","correlation":-0.68,"leastPlayedThird":1.49,"mostPlayedThird":0.67,"halvesAgree":0.96}};
 const CANDIDATE_TICKETS = 8;
 
-// How many random sets to compare. A big set takes longer to make and leaves little to choose from.
+// How many random sets to compare: about eight tickets' worth. Five tickets get one set and no
+// comparison, because a set that size leaves little to choose from and is the slowest to make.
 function candidateCount(count) {
-  return Math.max(2, Math.floor(CANDIDATE_TICKETS / count));
+  return Math.max(1, Math.floor(CANDIDATE_TICKETS / count));
 }
 
 // Lower means fewer people play these numbers.
@@ -603,18 +629,61 @@ function pickLeastPlayed(game, count) {
       $("result").replaceChildren(sorry);
       $("live").textContent = sorry.textContent;
     }
+    renderChart();
     renderChances();
+  }
+
+  // A play rate of 0.85 reads "about 15% less than average".
+  function versusAverage(rate) {
+    const percent = Math.round((rate - 1) * 100);
+    return percent === 0 ? "about as much as average" : `about ${Math.abs(percent)}% ${percent < 0 ? "less" : "more"} than average`;
   }
 
   // Worked out from the tickets on screen, so the line cannot drift from them.
   function renderPick() {
     const { game, count, lines } = state;
-    const percent = Math.round((setPlayRate(game, lines) - 1) * 100);
-    $("pick-figure").textContent = percent === 0
-      ? "Played about as much as average"
-      : `Played about ${Math.abs(percent)}% ${percent < 0 ? "less" : "more"} than average`;
     const compared = count === 1 ? "tickets" : `sets of ${count} tickets`;
-    $("pick-how").textContent = `The AI model compared ${candidateCount(count)} random ${compared} and kept the one fewer people play. Every combination has the same chance of being drawn.`;
+    const how = candidateCount(count) > 1
+      ? `The AI model compared ${candidateCount(count)} random ${compared} and kept the one fewer people play.`
+      : `With ${count} tickets there is too little left to choose from, so the AI model did not choose this set.`;
+    $("pick-figure").textContent = `Played ${versusAverage(setPlayRate(game, lines))}`;
+    $("pick-how").textContent = `${how} Every combination has the same chance of being drawn.`;
+  }
+
+  // One bar per number of the game: how much the model says it is played.
+  function buildChart(game) {
+    const numbers = Array.from({ length: game.max }, (_, i) => i + 1);
+    const rates = numbers.map(number => playRate(game, number));
+    const top = Math.max(...rates);
+    const ranked = [...numbers].sort((a, b) => rates[b - 1] - rates[a - 1]);
+    const list = some => some.map(two).join(", ");
+    const summary = `Most played: ${list(ranked.slice(0, 3))}. Least played: ${list(ranked.slice(-3).reverse())}.`;
+
+    $("chart-title").textContent = `How much each ${game.label} number is played`;
+    $("chart-summary").textContent = `${summary} This is about what people play, not about what gets drawn.`;
+    $("bars").dataset.game = game.id;
+    $("bars").setAttribute("aria-label", `Bar chart. ${$("chart-title").textContent}, with your numbers marked. ${summary}`);
+    $("bars").style.setProperty("--average", `${(100 / top).toFixed(1)}%`);
+    $("bars").replaceChildren(...numbers.map(number => {
+      const bar = document.createElement("span");
+      bar.className = "bar";
+      bar.style.setProperty("--height", `${((rates[number - 1] / top) * 100).toFixed(1)}%`);
+      bar.title = `${two(number)}: played ${versusAverage(rates[number - 1])}`;
+      return bar;
+    }));
+    $("ticks").replaceChildren(...numbers.map(number => {
+      const tick = document.createElement("span");
+      if (number === 1 || number % 10 === 0) tick.append(Object.assign(document.createElement("b"), { textContent: number }));
+      return tick;
+    }));
+  }
+
+  // The bars are rebuilt only when the game changes. A press of Generate just moves the marks, which keeps it fast.
+  function renderChart() {
+    const { game, lines } = state;
+    if ($("bars").dataset.game !== game.id) buildChart(game);
+    const yours = new Set(lines.flat());
+    [...$("bars").children].forEach((bar, i) => bar.classList.toggle("yours", yours.has(i + 1)));
   }
 
   function prizeRow(game, matches) {
@@ -642,7 +711,7 @@ function pickLeastPlayed(game, count) {
     $("any-chance").textContent = `about ${oneIn(anyPrize)}`;
     $("any-percent").textContent = `${(anyPrize * 100).toFixed(2)}%`;
     $("share-note").hidden = count === 1;
-    $("small-prize-note").textContent = `Nearly all of these prizes are the ${matches[0]}-match prize, ${peso(game.prizes[matches[0]])} on ${game.label}.`;
+    $("small-prize").textContent = peso(game.prizes[FIXED_PRIZE]);
     $("prizes").tBodies[0].replaceChildren(...matches.map(m => prizeRow(game, m)));
     $("rule-high").textContent = `On ${game.label}, at least ${game.minHigh} of the six numbers are ${HIGH_FROM} or higher.`;
   }

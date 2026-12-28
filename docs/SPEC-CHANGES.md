@@ -75,9 +75,9 @@ On each press the page:
 | 2 | 4 |
 | 3 | 2 |
 | 4 | 2 |
-| 5 | 2 |
+| 5 | 1 |
 
-Fewer sets are compared for more tickets because a large set uses most of the numbers and leaves little to choose, and because making one takes longer. The page still has to answer within 50 ms.
+That is about eight tickets’ worth of sets per press. Fewer sets are compared for more tickets because a large set uses most of the numbers and leaves little to choose, and because making one takes longer. The page still has to answer within 50 ms. With five tickets one set is made and nothing is compared: judged by draws the model did not learn from, comparing sets of five lowered how much their numbers are played by only 1 to 2 points in 100, and on 6/42 a set of five is the slowest thing the generator makes. The page says so in that case instead of naming the model.
 
 One sentence of the spec no longer holds for the page: “Every allowed combination is equally likely to be generated.” It still holds for `generateLines`, and the acceptance test over 400,000 tickets still runs against `generateLines`. The page now leans toward sets that fewer people play. It stays random on purpose: if the page always showed the same least-played numbers, everyone using it would be playing them.
 
@@ -93,7 +93,7 @@ What it has not been shown to do: the effect is weaker at 5 matches and cannot b
 The order of the screen is the spec’s. Three things change:
 
 - Game buttons are a list of five rows, so the odds line up and can be compared.
-- Under the tickets, one line says how much the numbers are played compared with the average number in that game, and how many sets the model compared.
+- Under the tickets, one line says how much the numbers are played compared with the average number in that game, and how many sets the model compared. It replaces the “Why this set” box.
 - “How it works” explains the model first, with a chart of how much each number is played, then the four rules.
 
 ## 7. Wording
