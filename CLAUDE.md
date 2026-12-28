@@ -18,6 +18,8 @@ Leo's personal project: a one-page lotto number generator. The spec is `docs/SPE
 - Every figure the site shows about the model comes from the trained model itself. After new draws: `npm run collect`, `npm run train`, `npm test`. `train` rewrites `model/weights.json` and the `const MODEL` line in `index.html`. Never edit either by hand.
 - Downloaded result pages stay in the git-ignored `tmp/pages/`. Only the draw table is committed.
 - Known and not fixed, because the generator is the spec's reference code: on 6/42 with 5 tickets, `generateLines` sometimes has to start over many times and a press can take longer than the spec's 50 ms. Leo has been told. Don't change the generator without his go-ahead.
+- The page compares 32, 16, 8, 4 and 1 sets for 1 to 5 tickets (`SETS_COMPARED` in `index.html`, the table in section 5 of `docs/SPEC-CHANGES.md`). Leo chose these on 28 Dec 2026 after seeing what more sets gain and cost. Don't raise them without asking him: more sets show the same few numbers on every press.
+- Leo said no on 28 Dec 2026 to a line that says what a ticket is worth on average. Don't add one.
 
 ## How to work
 
@@ -29,11 +31,13 @@ Leo's personal project: a one-page lotto number generator. The spec is `docs/SPE
 - Open it in a real browser at 360 px and desktop width, and show Leo screenshots.
 - The look Leo asked for on 28 Dec 2026: simple, white or light, not styled like an AI product. One light look on every device (no dark version: Claude's reading of "make it white or light", his to overrule), white and near-black with one deep blue and a small gold detail, no sparkle icons.
 - The title, the description and the help line name the games (Lotto 6/42 to Ultra Lotto 6/58) and nothing else: not PCSO, not the country. PCSO stays where the spec names it (footer, prize note) and where the page says whose results the model learned from.
+- Two tabs since 28 Dec 2026, at Leo's request: "Pick numbers" opens first, "How it works" holds the explanation. He wants the first tab clean and short, so new explanation goes on the second tab. The prize table is folded under "Your chances" (Claude's choice, his to overrule).
 
 ## Check your own work, as if someone else wrote it
 
 - Read `docs/SPEC.md` again from the top and compare every section with `index.html`, including the exact wording and the banned phrases.
 - Run every acceptance test from a clean start and show the real output.
+- The speed test needs a quiet machine. When it fails, check `uptime` and run it again on its own before looking for a cause in the page.
 - Try to break it: tap Generate quickly 50 times, switch games while on 5 tickets, block localStorage, block the clipboard, use only the keyboard.
 - Fix what you find, one small commit per fix, with a test where possible.
 - Finish only when every acceptance test passes. Show a table (test, result, proof), then say what you couldn't check.
