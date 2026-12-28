@@ -21,6 +21,7 @@ const SHOTS = {
     await page.click('#games button[data-game="6-58"]');
     for (let i = 0; i < 4; i++) await tap(page, '#more');
     await page.click('#copy');
+    await page.click('#picker details summary');
   },
   'how-it-works': async page => {
     await page.click('#tab-how');

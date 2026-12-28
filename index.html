@@ -198,6 +198,15 @@ thead th { padding: 0 0 6px; border-top: 0; }
 tbody tr > :first-child { padding-right: 8px; color: var(--muted); }
 .odds { text-align: right; }
 
+.fold { margin: 14px 0 -8px; border-top: 1px solid var(--line); }
+.fold[open] { margin-bottom: 0; }
+.fold table { margin-top: 6px; }
+summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; font-size: 0.9375rem; font-weight: 600; cursor: pointer; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: "+"; color: var(--muted); font-size: 1.25rem; line-height: 1; font-weight: 400; }
+.fold[open] summary::after { content: "−"; }
+summary:focus-visible { border-radius: 6px; }
+
 .prose { display: grid; gap: 10px; font-size: 0.9375rem; }
 .prose h2 { margin-bottom: 2px; }
 .prose ol { display: grid; gap: 6px; padding-left: 1.25rem; }
@@ -312,12 +321,16 @@ footer p { max-width: 30rem; margin: 0 auto; }
           <div><dt>Any prize</dt><dd><span id="any-chance"></span> <span class="percent">(<span id="any-percent"></span>)</span></dd></div>
         </dl>
         <p id="share-note" class="note" hidden>Your tickets share no numbers, which slightly raises the chance of at least one prize.</p>
-        <table id="prizes">
-          <caption>Odds for one ticket</caption>
-          <thead><tr><th scope="col">Matches</th><th scope="col">Prize</th><th scope="col" class="odds">Odds</th></tr></thead>
-          <tbody></tbody>
-        </table>
-        <p class="note">Nearly all prizes are the <span id="small-prize"></span> one. The other two are shared among the winners, so “about” is a typical 2026 amount. These are prizes as listed by PCSO, check PCSO for current amounts.</p>
+        <p class="note">Nearly all prizes are the smallest one.</p>
+        <details class="fold">
+          <summary>Prizes for 3, 4 and 5 numbers</summary>
+          <table id="prizes">
+            <caption>Odds for one ticket</caption>
+            <thead><tr><th scope="col">Matches</th><th scope="col">Prize</th><th scope="col" class="odds">Odds</th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <p class="note">The prizes for 4 and 5 numbers are shared among the winners, so “about” is a typical 2026 amount. These are prizes as listed by PCSO, check PCSO for current amounts.</p>
+        </details>
       </section>
     </div>
   </div>
@@ -712,7 +725,6 @@ function pickLeastPlayed(game, count) {
     $("any-chance").textContent = `about ${oneIn(anyPrize)}`;
     $("any-percent").textContent = `${(anyPrize * 100).toFixed(2)}%`;
     $("share-note").hidden = count === 1;
-    $("small-prize").textContent = peso(game.prizes[FIXED_PRIZE]);
     $("prizes").tBodies[0].replaceChildren(...matches.map(m => prizeRow(game, m)));
     $("rule-high").textContent = `On ${game.label}, at least ${game.minHigh} of the six numbers are ${HIGH_FROM} or higher.`;
   }

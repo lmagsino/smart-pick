@@ -20,10 +20,11 @@ const SPEED_LIMIT_MS = 50;
 const RAPID_PRESSES = 50;
 const TICKET_LINE = /^\d\d(-\d\d){5}$/;
 const CLIPBOARD = ['clipboard-read', 'clipboard-write'];
-const TAB_ORDER = ['tab-picker', '6-42', '6-45', '6-49', '6-55', '6-58', 'fewer', 'more', 'generate', 'copy'];
+const TAB_ORDER = ['tab-picker', '6-42', '6-45', '6-49', '6-55', '6-58', 'fewer', 'more', 'generate', 'copy', 'summary'];
 const GAME_COUNT = 5;
 const CONTROL_COUNT = GAME_COUNT + 4; // the games, −, +, Generate and Copy numbers
 const TAB_COUNT = 2; // Pick numbers, How it works
+const PRIZE_FOLD = '#picker details summary'; // the prize table starts folded under “Your chances”
 
 const idOf = game => game.label.replace('/', '-');
 const gameById = id => spec.games.find(game => idOf(game) === id);
@@ -268,6 +269,7 @@ test('the page is usable at 360 px wide, and light whether the device is set to 
 
       await page.click(gameButton('6-58'));
       await setCount(page, 5);
+      await page.click(PRIZE_FOLD); // the first tab at its fullest
       // Each tab is measured while it is showing: the other one is not laid out.
       const measure = () => page.evaluate(() => {
         const box = el => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, width: r.width, height: r.height }; };
@@ -280,7 +282,7 @@ test('the page is usable at 360 px wide, and light whether the device is set to 
           viewport: window.innerWidth,
           pageWidth: document.documentElement.scrollWidth,
           tooWide: [...document.querySelectorAll('body *')].filter(el => el.getBoundingClientRect().right > window.innerWidth + 0.5 || el.getBoundingClientRect().left < -0.5).map(name),
-          controls: [...document.querySelectorAll('button')].filter(shown).map(el => ({ name: name(el), ...box(el) })),
+          controls: [...document.querySelectorAll('button, summary')].filter(shown).map(el => ({ name: name(el), ...box(el) })),
           rows: [...document.querySelectorAll('#result .ticket')].filter(shown).map(row => [...row.querySelectorAll('.ball')].map(ball => ({ ...box(ball), clipped: ball.scrollWidth > ball.clientWidth }))),
           smallestText: Math.min(...texts.map(el => parseFloat(getComputedStyle(el).fontSize))),
           background: rgb(getComputedStyle(document.body).backgroundColor),
@@ -301,7 +303,7 @@ test('the page is usable at 360 px wide, and light whether the device is set to 
         const brightness = layout.background.reduce((sum, v) => sum + v, 0) / 3;
         assert.ok(brightness > 235, `on a device set to ${colorScheme} the background is ${layout.background}`);
       }
-      assert.equal(tabs['Pick numbers'].controls.length, CONTROL_COUNT + TAB_COUNT, 'every control on the first tab was measured');
+      assert.equal(tabs['Pick numbers'].controls.length, CONTROL_COUNT + TAB_COUNT + 1, 'every control on the first tab was measured, the prize fold included');
       assert.equal(tabs['How it works'].controls.length, TAB_COUNT, 'the second tab shows the two tabs and no other control');
       const { rows } = tabs['Pick numbers'];
       assert.equal(rows.length, 5);
@@ -320,6 +322,7 @@ test('a larger text size setting is followed and still fits at 360 px', async t 
       await page.evaluate(size => { document.documentElement.style.fontSize = `${size}%`; }, percent);
       await page.click(gameButton('6-58'));
       await setCount(page, 5);
+      await page.click(PRIZE_FOLD);
       const measure = () => page.evaluate(() => ({
         bodyText: parseFloat(getComputedStyle(document.body).fontSize),
         pageWidth: document.documentElement.scrollWidth,
@@ -363,9 +366,11 @@ test('the page is comfortable at desktop width', async t => {
         };
       });
       const first = await measure();
+      await page.click(PRIZE_FOLD);
+      const open = await measure();
       await page.click('#tab-how');
       const second = await measure();
-      for (const [tab, layout] of [['Pick numbers', first], ['How it works', second]]) {
+      for (const [tab, layout] of [['Pick numbers', first], ['Pick numbers, prize table open', open], ['How it works', second]]) {
         assert.ok(layout.pageWidth <= DESKTOP.width, `${tab}: no sideways scrolling`);
         assert.ok(Math.abs(layout.left - layout.right) <= 1 && layout.left >= 40, `${tab}: content is centred with margins (${layout.left}px, ${layout.right}px)`);
         assert.ok(layout.widestLineInEm <= 45, `${tab}: lines stay readable (widest is ${layout.widestLineInEm.toFixed(0)}em)`);
@@ -389,7 +394,7 @@ test('the page makes no network requests after loading', async () => {
     requests.length = 0;
     await context.setOffline(true);
     for (const game of spec.games) await page.click(gameButton(idOf(game)));
-    for (const button of ['#more', '#more', '#more', '#more', '#fewer', '#generate', '#generate', '#copy', '#tab-how', '#tab-picker']) await tap(page, button);
+    for (const button of ['#more', '#more', '#more', '#more', '#fewer', '#generate', '#generate', '#copy', PRIZE_FOLD, '#tab-how', '#tab-picker']) await tap(page, button);
     await page.waitForTimeout(500);
     assert.deepEqual(requests, [], 'requests after loading');
     assert.equal(await page.evaluate(() => performance.getEntriesByType('resource').length), 0, 'the browser recorded no loaded resources');
@@ -514,7 +519,13 @@ test('everything works with the keyboard alone, with a visible focus ring', () =
   await press('Enter', 'copy');
   await page.waitForFunction(() => document.querySelector('#copy-status').textContent.trim() === 'Copied');
 
-  for (const name of ['generate', 'more', 'fewer']) await press('Shift+Tab', name);
+  await press('Tab', 'summary');
+  await press('Enter', 'summary');
+  assert.equal(await page.isVisible('#prizes'), true, 'Enter opens the prize table');
+  await press('Space', 'summary');
+  assert.equal(await page.isVisible('#prizes'), false, 'Space folds it again');
+
+  for (const name of ['copy', 'generate', 'more', 'fewer']) await press('Shift+Tab', name);
   for (let i = 0; i < 4; i++) await press('Enter', 'fewer');
   assertValidSet(await readState(page), '6-55', 1);
 
@@ -614,6 +625,7 @@ test('text meets AA colour contrast on devices set to light and to dark', async 
   for (const colorScheme of ['light', 'dark']) {
     await t.test(colorScheme, () => withPage({ colorScheme, init: blockedClipboard['the browser refuses'] }, async ({ page }) => {
       await setCount(page, 2);
+      await page.click(PRIZE_FOLD);
       await page.click('#copy');
       await page.waitForFunction(() => document.querySelector('#copy-status').textContent.trim() !== '');
       await page.waitForTimeout(400); // let the entry animation finish: it fades opacity
@@ -996,6 +1008,41 @@ test('the page opens on “Pick numbers”, and “How it works” is a tab of i
   await page.click('#tab-picker');
   assert.deepEqual(await tabs(), [tab('Pick numbers', true, 'picker'), tab('How it works', false, 'how')]);
   assert.deepEqual((await readState(page)).rows, before, 'changing tabs does not make a new set');
+}));
+
+test('the prize table starts folded under “Your chances” and opens in place', () => withPage({}, async ({ page }) => {
+  // Text a visitor can see now: nothing from a hidden tab or a closed fold.
+  const inView = () => page.evaluate(() => {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const parts = [];
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.parentElement.closest('script, style, noscript') && node.parentElement.checkVisibility()) parts.push(node.textContent);
+    }
+    return parts.join(' ').replace(/\s+/g, ' ');
+  });
+  const LABEL = 'prizes as listed by PCSO, check PCSO for current amounts';
+
+  assert.equal(await page.locator('#picker details').count(), 1, 'one fold on the first tab');
+  assert.equal(await text(page, PRIZE_FOLD), 'Prizes for 3, 4 and 5 numbers');
+  assert.equal(await page.isVisible('#prizes'), false, 'the table starts folded');
+  assert.equal(await page.isVisible('#jackpot-chance'), true);
+  assert.equal(await page.isVisible('#any-chance'), true);
+  const folded = await inView();
+  assert.ok(folded.includes('Nearly all prizes are the smallest one.'), 'what “any prize” mostly means stays in view');
+  // The spec has the site label every prize amount. So no amount shows while its label is folded away.
+  assert.ok(!folded.includes('₱') && !folded.includes(LABEL), 'no prize amount is in view while the fold is closed');
+
+  await page.click(PRIZE_FOLD);
+  assert.equal(await page.isVisible('#prizes'), true);
+  assert.equal(await page.locator('#prizes tbody tr').count(), 3);
+  const opened = await inView();
+  assert.ok(opened.includes('₱') && opened.includes(LABEL), 'the amounts show together with the spec’s label');
+
+  await page.click('#generate');
+  await page.click(gameButton('6-58'));
+  assert.equal(await page.isVisible('#prizes'), true, 'it stays open through a new set and a new game');
+  await page.click(PRIZE_FOLD);
+  assert.equal(await page.isVisible('#prizes'), false);
 }));
 
 test('without JavaScript, “How it works” can still be read', async () => {
