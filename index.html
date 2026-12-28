@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="color-scheme" content="light dark">
-<meta name="description" content="An unofficial helper that picks lotto numbers for 6/42, 6/45, 6/49, 6/55 and 6/58 and shows the true odds.">
+<meta name="description" content="An unofficial helper that picks lotto numbers for 6/42, 6/45, 6/49, 6/55 and 6/58 that fewer people play, and shows the true odds.">
 <title>AI Smart Pick</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d6b59'/%3E%3Cpath fill='%23fffdf9' d='M16 6c.9 6.2 3.8 9.1 10 10-6.2.9-9.1 3.8-10 10-.9-6.2-3.8-9.1-10-10 6.2-.9 9.1-3.8 10-10z'/%3E%3C/svg%3E">
 <style>
@@ -92,8 +92,6 @@ h1 {
 .ai { color: var(--accent); }
 .spark { flex: none; width: 1.1em; height: 1.1em; fill: currentColor; }
 .intro p { max-width: 30rem; margin-top: 4px; color: var(--muted); }
-.intro .built { margin-top: 8px; font-size: 0.875rem; }
-.built strong { color: var(--text); }
 
 /* One row per game, so the odds line up and can be compared at a glance. */
 .games { display: grid; }
@@ -171,9 +169,6 @@ h1 {
 }
 #generate:active { transform: scale(0.985); }
 
-.with-spark { display: inline-flex; align-items: center; gap: 6px; }
-.with-spark .spark { color: var(--accent); }
-.lead { margin: -4px 0 12px; color: var(--muted); font-size: 0.875rem; }
 .tickets { list-style: none; padding: 0; display: grid; gap: 10px; }
 .ticket {
   display: grid;
@@ -206,12 +201,11 @@ h1 {
 }
 #copy-status { color: var(--muted); font-size: 0.875rem; }
 
-/* One square corner: reads as a reply from the tool, like a chat bubble. */
-.why { margin-top: 14px; padding: 12px 14px; background: var(--tint); border-radius: 4px 14px 14px 14px; font-size: 0.9375rem; }
-.why h3 { font-size: 0.9375rem; line-height: 1.3; font-weight: 700; }
-.why ul { list-style: none; padding: 0; margin-top: 8px; display: grid; gap: 6px; }
-.why li { position: relative; padding-left: 1.5rem; }
-.why li::before { content: "✓"; position: absolute; left: 0; color: var(--accent); font-weight: 800; }
+/* One square corner: reads as a reply from the model, like a chat bubble. */
+.pick { display: flex; align-items: flex-start; gap: 10px; margin-top: 14px; padding: 12px 14px; background: var(--tint); border-radius: 4px 14px 14px 14px; font-size: 0.9375rem; }
+.pick .spark { margin-top: 3px; color: var(--accent); }
+.pick strong { display: block; }
+.pick span { color: var(--muted); font-size: 0.875rem; }
 
 .chances { display: grid; gap: 8px; }
 .chances div { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 0 12px; }
@@ -231,6 +225,7 @@ summary::after { content: "+"; font-size: 1.25rem; line-height: 1; }
 details[open] summary::after { content: "−"; }
 .how-body { display: grid; gap: 10px; padding: 4px 0 12px; font-size: 0.9375rem; }
 .how-body ol { display: grid; gap: 6px; padding-left: 1.25rem; }
+.how-body h3 { margin-top: 6px; font-size: 1rem; line-height: 1.3; }
 .honesty { padding: 12px; background: var(--tint); border-radius: 12px; font-weight: 600; }
 
 footer { margin-top: 20px; color: var(--muted); font-size: 0.8125rem; text-align: center; }
@@ -261,7 +256,6 @@ footer p { max-width: 30rem; margin: 0 auto; }
       <span><span class="ai">AI</span> Smart Pick</span>
     </h1>
     <p>Can’t decide? Pick a game and press Generate.</p>
-    <p id="built-note" class="built"><strong>Built with AI.</strong> Your numbers are picked at random on your device, not by an AI model.</p>
   </header>
 
   <div class="column">
@@ -288,23 +282,17 @@ footer p { max-width: 30rem; margin: 0 auto; }
   <div class="column">
     <section class="card" aria-labelledby="result-title">
       <div class="heading">
-        <h2 id="result-title" class="with-spark"><svg class="spark" viewBox="0 0 32 32" aria-hidden="true"><path d="M14 4c1 7.5 4.5 11 12 12-7.5 1-11 4.5-12 12-1-7.5-4.5-11-12-12 7.5-1 11-4.5 12-12z"/><path d="M26 2c.4 2.6 1.4 3.6 4 4-2.6.4-3.6 1.4-4 4-.4-2.6-1.4-3.6-4-4 2.6-.4 3.6-1.4 4-4z"/></svg>Your numbers</h2>
+        <h2 id="result-title">Your numbers</h2>
         <span id="result-game" class="sub"></span>
       </div>
-      <p id="result-lead" class="lead"></p>
       <ol id="result" class="tickets" role="list"></ol>
       <div class="copy-row">
         <button type="button" id="copy">Copy numbers</button>
         <span id="copy-status" role="status"></span>
       </div>
-      <div id="why" class="why">
-        <h3>Why this set</h3>
-        <ul>
-          <li id="why-high"><strong>High numbers.</strong> <span id="why-high-text"></span></li>
-          <li id="why-patterns"><strong>No common patterns.</strong> No five numbers equally spaced, no four in a row, and no five from one times table.</li>
-          <li id="why-set"><strong>No repeats.</strong> <span id="why-set-text"></span></li>
-        </ul>
-        <p id="why-note" class="note">These checks skip patterns that many people play, so a jackpot is less likely to be shared. Every combination has the same chance of being drawn.</p>
+      <div id="pick-note" class="pick">
+        <svg class="spark" viewBox="0 0 32 32" aria-hidden="true"><path d="M14 4c1 7.5 4.5 11 12 12-7.5 1-11 4.5-12 12-1-7.5-4.5-11-12-12 7.5-1 11-4.5 12-12z"/><path d="M26 2c.4 2.6 1.4 3.6 4 4-2.6.4-3.6 1.4-4 4-.4-2.6-1.4-3.6-4-4 2.6-.4 3.6-1.4 4-4z"/></svg>
+        <p><strong id="pick-figure"></strong> <span id="pick-how"></span></p>
       </div>
       <p id="live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
       <noscript><p class="note">AI Smart Pick needs JavaScript to pick numbers.</p></noscript>
@@ -333,6 +321,12 @@ footer p { max-width: 30rem; margin: 0 auto; }
       <summary>How it works</summary>
       <div class="how-body">
         <p class="honesty">Every combination has the same chance of being drawn. Smart Pick cannot change that. It avoids number patterns that many people play, so a jackpot is less likely to be shared, and it gives you tickets that share no numbers.</p>
+        <h3>The AI model</h3>
+        <p>PCSO publishes how many tickets won each prize in every draw. When many tickets win, the numbers drawn are ones many people play. A small machine-learning model went through <span id="model-draws"></span> draws from 2026 and learned how much each number is played.</p>
+        <p>Each time you press Generate, your device makes several random sets and the model keeps the one fewer people play.</p>
+        <p id="model-check"></p>
+        <p>The model cannot tell which numbers will be drawn. No model can.</p>
+        <h3>The four rules</h3>
         <p>A ticket is shown only if it passes four rules. They skip combinations that many people play.</p>
         <ol>
           <li><strong>High numbers.</strong> <span id="rule-high"></span> Many people play birthdays, which crowd the numbers 1 to 31.</li>
@@ -341,9 +335,10 @@ footer p { max-width: 30rem; margin: 0 auto; }
           <li><strong>No times tables.</strong> No five numbers come from the same times table, 5 or higher, such as 7, 14, 28, 35, 42.</li>
         </ol>
         <p>Tickets made together share no numbers. On average they win the same number of small prizes. It is only less likely that every ticket loses.</p>
+        <h3>Prizes</h3>
         <p>The jackpot and the prizes for 4 and 5 matches are shared equally among the tickets that win them, so fewer winners means more for each. The prize for 3 matches is a fixed amount.</p>
-        <p>The numbers come from your device’s secure random generator. Nothing you do here leaves your device.</p>
-        <p>AI helped build this tool. No AI model picks your numbers.</p>
+        <h3>Your device</h3>
+        <p>The numbers come from your device’s secure random generator. Nothing you do here leaves your device. AI also wrote the code for this tool.</p>
       </div>
     </details>
   </div>
@@ -453,7 +448,48 @@ function matchChance(game, m) {
 }
 </script>
 
-<!-- Screen: reads the settings, calls the logic above, updates the page. -->
+<!-- Model: one weight per number, learned by model/train.js from PCSO winner counts. Pure functions, no screen code. -->
+<script id="model">
+// weights[n - 1] above 0: number n is played more than average. Below 0: less.
+// It describes what people play. It says nothing about which numbers get drawn.
+const MODEL = {"draws":642,"weights":[0.13,0.064,0.292,0.195,0.336,0.268,0.349,0.38,0.461,0.35,0.36,0.442,0.218,0.135,0.261,0.12,0.194,0.243,0.368,0.158,0.169,0.187,0.133,0.217,0.256,0.144,0.256,0.276,0.218,0.149,-0.023,-0.344,-0.169,-0.253,-0.193,-0.303,-0.177,-0.301,-0.3,-0.248,-0.271,-0.028,-0.359,-0.25,-0.079,-0.397,-0.323,-0.36,-0.327,-0.38,-0.476,-0.346,-0.439,-0.356,-0.139,-0.125,-0.32,-0.047],"check":{"trainedOn":449,"testedOn":193,"trainedTo":"2026-09-20","correlation":-0.68,"leastPlayedThird":1.49,"mostPlayedThird":0.67,"halvesAgree":0.96}};
+const CANDIDATE_TICKETS = 8;
+
+// How many random sets to compare. A big set takes longer to make and leaves little to choose from.
+function candidateCount(count) {
+  return Math.max(2, Math.floor(CANDIDATE_TICKETS / count));
+}
+
+// Lower means fewer people play these numbers.
+function crowdScore(lines) {
+  return lines.flat().reduce((sum, number) => sum + MODEL.weights[number - 1], 0);
+}
+
+// How much a number is played in this game. 1 is the game's average number.
+function playRate(game, number) {
+  let total = 0;
+  for (let n = 1; n <= game.max; n++) total += Math.exp(MODEL.weights[n - 1]);
+  return (Math.exp(MODEL.weights[number - 1]) * game.max) / total;
+}
+
+// The average play rate of every number in the set.
+function setPlayRate(game, lines) {
+  const numbers = lines.flat();
+  return numbers.reduce((sum, number) => sum + playRate(game, number), 0) / numbers.length;
+}
+
+// Makes several sets with generateLines, unchanged, and keeps the one the model rates least played.
+function pickLeastPlayed(game, count) {
+  let best = null;
+  for (let i = candidateCount(count); i > 0; i--) {
+    const lines = generateLines(game, count);
+    if (!best || crowdScore(lines) < crowdScore(best)) best = lines;
+  }
+  return best;
+}
+</script>
+
+<!-- Screen: reads the settings, calls the logic and the model above, updates the page. -->
 <script id="app">
 (() => {
   "use strict";
@@ -523,7 +559,7 @@ function matchChance(game, m) {
 
   function generate() {
     try {
-      state.lines = generateLines(state.game, state.count);
+      state.lines = pickLeastPlayed(state.game, state.count);
     } catch (error) {
       // generateLines gives up after 1,000 failed sets. Show that instead of stale numbers.
       state.lines = [];
@@ -555,11 +591,11 @@ function matchChance(game, m) {
 
     $("result-game").textContent = game.name;
     $("copy-status").textContent = "";
-    $("result-lead").hidden = $("why").hidden = !lines.length;
+    $("pick-note").hidden = !lines.length;
     if (lines.length) {
       $("result").replaceChildren(...lines.map(ticketRow));
-      renderWhy();
-      $("live").textContent = `${tickets(count)} for ${game.label}: ${lines.map(line => line.map(two).join(" ")).join("; ")}.`;
+      renderPick();
+      $("live").textContent = `${tickets(count)} for ${game.label}: ${lines.map(line => line.map(two).join(" ")).join("; ")}. ${$("pick-figure").textContent}.`;
     } else {
       const sorry = document.createElement("li");
       sorry.className = "note";
@@ -570,18 +606,15 @@ function matchChance(game, m) {
     renderChances();
   }
 
-  // Every figure here is counted from the tickets on screen, so the explanation cannot drift from them.
-  function renderWhy() {
-    const { count, lines } = state;
-    const highs = lines.map(line => line.filter(number => number >= HIGH_FROM).length);
-    const [low, high] = [Math.min(...highs), Math.max(...highs)];
-    const birthdays = `${HIGH_FROM} or higher, past the birthday range of 1 to ${HIGH_FROM - 1}.`;
-    $("result-lead").textContent = `${tickets(count)} picked at random on your device, then checked against four rules.`;
-    $("why-high-text").textContent = count === 1
-      ? `${low} of the ${PICK} numbers are ${birthdays}`
-      : `Each ticket has ${low === high ? low : `${low} to ${high}`} numbers that are ${birthdays}`;
-    $("why-set").hidden = count === 1;
-    $("why-set-text").textContent = `Your ${count} tickets use ${new Set(lines.flat()).size} different numbers.`;
+  // Worked out from the tickets on screen, so the line cannot drift from them.
+  function renderPick() {
+    const { game, count, lines } = state;
+    const percent = Math.round((setPlayRate(game, lines) - 1) * 100);
+    $("pick-figure").textContent = percent === 0
+      ? "Played about as much as average"
+      : `Played about ${Math.abs(percent)}% ${percent < 0 ? "less" : "more"} than average`;
+    const compared = count === 1 ? "tickets" : `sets of ${count} tickets`;
+    $("pick-how").textContent = `The AI model compared ${candidateCount(count)} random ${compared} and kept the one fewer people play. Every combination has the same chance of being drawn.`;
   }
 
   function prizeRow(game, matches) {
@@ -630,8 +663,16 @@ function matchChance(game, m) {
     writing.then(() => report("Copied"), () => report("Couldn’t copy. Please copy the numbers by hand."));
   }
 
+  function describeModel() {
+    const { testedOn, leastPlayedThird, mostPlayedThird } = MODEL.check;
+    const [more, less] = [leastPlayedThird - 1, 1 - mostPlayedThird].map(share => Math.round(share * 100));
+    $("model-draws").textContent = grouped(MODEL.draws);
+    $("model-check").textContent = `It was then tested on ${grouped(testedOn)} later draws it had never seen. When the numbers it rated least played came up, a 4-match prize was about ${more}% bigger than usual. When its most played came up, it was about ${less}% smaller.`;
+  }
+
   loadSettings();
   buildGameButtons();
+  describeModel();
   $("copy").addEventListener("click", copyNumbers);
   $("fewer").addEventListener("click", () => step(-1));
   $("more").addEventListener("click", () => step(1));

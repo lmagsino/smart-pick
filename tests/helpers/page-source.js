@@ -1,4 +1,4 @@
-// Every test reads the code that ships: the <script id="logic"> block inside index.html.
+// Every test reads the code that ships: the <script> blocks inside index.html.
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -14,11 +14,16 @@ function readIndex() {
   return fs.readFileSync(INDEX, 'utf8');
 }
 
-function logicSource() {
-  const match = readIndex().match(/<script id="logic">([\s\S]*?)<\/script>/);
-  if (!match) throw new Error('index.html has no <script id="logic"> block');
+const MODEL_EXPORTS = ['MODEL', 'candidateCount', 'crowdScore', 'playRate', 'setPlayRate', 'pickLeastPlayed'];
+
+function block(id) {
+  const match = readIndex().match(new RegExp(`<script id="${id}">([\\s\\S]*?)<\\/script>`));
+  if (!match) throw new Error(`index.html has no <script id="${id}"> block`);
   return match[1];
 }
+
+const logicSource = () => block('logic');
+const modelSource = () => block('model');
 
 // Runs the logic block with nothing but `crypto` (and `Math`) in reach, so a
 // reference to the screen (document, window, localStorage) fails here.
@@ -28,4 +33,12 @@ function loadLogic(overrides = {}) {
   return new Function(...Object.keys(scope), body)(...Object.values(scope));
 }
 
-module.exports = { ROOT, INDEX, readIndex, logicSource, loadLogic };
+// The model block runs on top of the logic block, as it does in the page. `patch` is code
+// run after both, for a test that needs to replace one of their functions.
+function loadModel(overrides = {}, patch = '') {
+  const scope = { crypto: globalThis.crypto, Math, ...overrides };
+  const body = `${logicSource()}\n${modelSource()}\n${patch}\nreturn { ${[...EXPORTS, ...MODEL_EXPORTS].join(', ')} };`;
+  return new Function(...Object.keys(scope), body)(...Object.values(scope));
+}
+
+module.exports = { ROOT, INDEX, readIndex, logicSource, modelSource, loadLogic, loadModel };

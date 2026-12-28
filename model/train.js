@@ -1,7 +1,8 @@
 // Learns one weight per number from PCSO winner counts: how much more or less than
 // average each number is played. It says nothing about which numbers will be drawn.
 //
-//   node model/train.js   retrain from model/draws.csv, write model/weights.json and print the check
+//   node model/train.js   retrain from model/draws.csv, write model/weights.json, put the
+//                         new model into index.html and print the check
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -161,11 +162,23 @@ function build(draws = loadDraws()) {
   return { draws: draws.length, from: draws[0].date, to: draws[draws.length - 1].date, weights: train(draws), typical: typicalShares(draws), check: report(draws) };
 }
 
-module.exports = { loadDraws, train, report, typicalShares, build, rating };
+// The part of the model that index.html carries.
+const pageModel = ({ draws, weights, check }) => ({ draws, weights, check });
+
+function writeIntoPage(model) {
+  const file = path.join(__dirname, '..', 'index.html');
+  const page = fs.readFileSync(file, 'utf8');
+  const line = /^const MODEL = .*;$/m;
+  if (!line.test(page)) throw new Error('index.html has no "const MODEL = ...;" line to replace');
+  fs.writeFileSync(file, page.replace(line, () => `const MODEL = ${JSON.stringify(pageModel(model))};`));
+}
+
+module.exports = { loadDraws, train, report, typicalShares, build, pageModel, rating };
 
 if (require.main === module) {
   const model = build();
   fs.writeFileSync(path.join(__dirname, 'weights.json'), `${JSON.stringify(model)}\n`);
+  writeIntoPage(model);
   console.log(`model/weights.json: ${model.draws} draws, ${model.from} to ${model.to}`);
   console.log(model.check);
 }

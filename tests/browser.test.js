@@ -3,7 +3,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { pathToFileURL } = require('node:url');
 const { chromium } = require('playwright');
-const { INDEX, readIndex } = require('./helpers/page-source');
+const fs = require('node:fs');
+const path = require('node:path');
+const { ROOT, INDEX, readIndex } = require('./helpers/page-source');
 const { setProblems } = require('./helpers/rules-oracle');
 const { BANNED } = require('./helpers/banned');
 const spec = require('./helpers/spec');
@@ -674,8 +676,7 @@ test('a broken random source shows a short message instead of stale or missing n
       assert.equal((await page.textContent('#result')).trim(), message);
       assert.equal((await page.textContent('#live')).trim(), message);
       assert.equal(await page.locator('#result .ball').count(), 0);
-      assert.equal(await page.isVisible('#why'), false, 'no explanation for numbers that are not there');
-      assert.equal(await page.isVisible('#result-lead'), false);
+      assert.equal(await page.isVisible('#pick-note'), false, 'no model line for numbers that are not there');
       await page.click('#copy');
       await page.click(gameButton('6-58'));
       assert.equal((await page.textContent('#jackpot-chance')).trim(), '1 in 40,475,358', 'the chances still show');
@@ -748,56 +749,87 @@ test('accessibility basics: real buttons, a live region, one heading', () => wit
 }));
 
 const SITE_NAME = 'AI Smart Pick';
-const BUILT_NOTE = 'Built with AI. Your numbers are picked at random on your device, not by an AI model.';
-const WHY_PATTERNS = 'No common patterns. No five numbers equally spaced, no four in a row, and no five from one times table.';
-const WHY_NOTE = 'These checks skip patterns that many people play, so a jackpot is less likely to be shared. Every combination has the same chance of being drawn.';
-const HIGH_FROM = 32;
+const SAME_CHANCE = 'Every combination has the same chance of being drawn.';
+const { weights: WEIGHTS, draws: DRAWS, check: CHECK } = JSON.parse(fs.readFileSync(path.join(ROOT, 'model', 'weights.json'), 'utf8'));
 const text = async (page, selector) => (await page.textContent(selector)).replace(/\s+/g, ' ').trim();
+const mean = values => values.reduce((sum, value) => sum + value, 0) / values.length;
 
-test(`the site is named ${SITE_NAME} and says plainly who picks the numbers`, () => withPage({}, async ({ page }) => {
+// Worked out here from model/weights.json, not by calling the page's own functions.
+function expectedFigure(game, rows) {
+  const average = mean(WEIGHTS.slice(0, game.max).map(Math.exp));
+  const rate = mean(rows.flat().map(ball => Math.exp(WEIGHTS[Number(ball) - 1]) / average));
+  const percent = Math.round((rate - 1) * 100);
+  if (percent === 0) return 'Played about as much as average';
+  return `Played about ${Math.abs(percent)}% ${percent < 0 ? 'less' : 'more'} than average`;
+}
+
+test(`the site is named ${SITE_NAME} and its model line is on the first screen`, () => withPage({}, async ({ page }) => {
   assert.equal(await page.title(), SITE_NAME);
   assert.equal(await text(page, 'h1'), SITE_NAME);
-  assert.equal(await text(page, '#built-note'), BUILT_NOTE);
-  assert.equal(await page.isVisible('#built-note'), true, 'shown without opening anything');
-  await page.click('#how summary');
-  assert.match(await text(page, '#how'), /AI helped build this tool\. No AI model picks your numbers\./);
+  assert.equal(await page.isVisible('#pick-note'), true, 'shown without opening anything');
+  assert.match(await text(page, '#pick-note'), /The AI model compared 8 random tickets and kept the one fewer people play\./);
 }));
 
-test('“Why this set” describes the tickets that are on screen', async t => {
+test('the line under the tickets describes the set that is on screen', async t => {
   for (const game of spec.games) {
     for (const count of [1, 2, 5]) {
       await t.test(`${game.label} × ${count}`, () => withPage({}, async ({ page }) => {
         const id = idOf(game);
         if (id !== '6-42') await page.click(gameButton(id));
         await setCount(page, count);
+        const compared = count === 1 ? 'tickets' : `sets of ${count} tickets`;
         for (let press = 0; press < 5; press++) {
           await page.click('#generate');
-          const { rows } = await readState(page);
-          const highs = rows.map(row => row.filter(ball => Number(ball) >= HIGH_FROM).length);
-          const [low, high] = [Math.min(...highs), Math.max(...highs)];
-          const different = new Set(rows.flat()).size;
-
-          const noun = count === 1 ? '1 ticket' : `${count} tickets`;
-          assert.equal(await text(page, '#result-lead'), `${noun} picked at random on your device, then checked against four rules.`);
-          const expectedHigh = count === 1
-            ? `High numbers. ${low} of the 6 numbers are ${HIGH_FROM} or higher, past the birthday range of 1 to 31.`
-            : `High numbers. Each ticket has ${low === high ? low : `${low} to ${high}`} numbers that are ${HIGH_FROM} or higher, past the birthday range of 1 to 31.`;
-          assert.equal(await text(page, '#why-high'), expectedHigh);
-          assert.equal(await text(page, '#why-patterns'), WHY_PATTERNS);
-          assert.equal(await page.isVisible('#why-set'), count > 1);
-          if (count > 1) assert.equal(await text(page, '#why-set'), `No repeats. Your ${count} tickets use ${different} different numbers.`);
-          assert.equal(await text(page, '#why-note'), WHY_NOTE);
-          assert.equal(different, count * 6, 'and the claim is true');
-          assert.ok(low >= game.minHigh, 'and the high-number claim meets the rule');
+          const { rows, live } = await readState(page);
+          const figure = expectedFigure(game, rows);
+          assert.equal(await text(page, '#pick-figure'), figure);
+          assert.equal(await text(page, '#pick-how'), `The AI model compared ${spec.candidates[count]} random ${compared} and kept the one fewer people play. ${SAME_CHANCE}`);
+          assert.ok(live.endsWith(`${figure}.`), 'the announcement carries the same figure');
         }
       }));
     }
   }
 });
 
+// generateLines is wrapped, not replaced: the page still makes real sets, and the test sees each one.
+test('the set on screen is the least played of the random sets the page made', async t => {
+  const total = lines => lines.flat().reduce((sum, n) => sum + WEIGHTS[n - 1], 0);
+  for (const [id, count] of [['6-42', 1], ['6-45', 2], ['6-49', 3], ['6-55', 4], ['6-58', 5]]) {
+    await t.test(`${id} × ${count}`, () => withPage({}, async ({ page }) => {
+      await page.click(gameButton(id));
+      await setCount(page, count);
+      for (let press = 0; press < 20; press++) {
+        const made = await page.evaluate(() => {
+          const real = window.generateLines;
+          const sets = [];
+          window.generateLines = (...args) => { const lines = real(...args); sets.push(lines); return lines; };
+          document.querySelector('#generate').click();
+          window.generateLines = real;
+          return sets;
+        });
+        assert.equal(made.length, spec.candidates[count], 'sets made for one press');
+        const least = [...made].sort((a, b) => total(a) - total(b))[0];
+        const { rows } = await readState(page);
+        assert.deepEqual(rows.map(row => row.map(Number)), least);
+      }
+    }));
+  }
+});
+
+test('“How it works” explains the model with the trained model’s own figures', () => withPage({}, async ({ page }) => {
+  await page.click('#how summary');
+  const how = await text(page, '#how');
+  const more = Math.round((CHECK.leastPlayedThird - 1) * 100);
+  const less = Math.round((1 - CHECK.mostPlayedThird) * 100);
+  assert.ok(how.includes(`A small machine-learning model went through ${DRAWS} draws from 2026 and learned how much each number is played.`), 'what it learned from');
+  assert.ok(how.includes(`It was then tested on ${CHECK.testedOn} later draws it had never seen. When the numbers it rated least played came up, a 4-match prize was about ${more}% bigger than usual. When its most played came up, it was about ${less}% smaller.`), 'how it was checked');
+  assert.ok(how.includes('The model cannot tell which numbers will be drawn. No model can.'), 'what it cannot do');
+  assert.ok(how.includes('AI also wrote the code for this tool.'));
+}));
+
 test('nothing on the page waits or pretends to think before showing numbers', () => withPage({}, async ({ page }) => {
   await setCount(page, 5);
-  for (const selector of ['#result-lead', '#why', '#result .ticket']) {
+  for (const selector of ['#pick-note', '#result .ticket']) {
     const delay = await page.$eval(selector, el => getComputedStyle(el).animationDelay + ' ' + getComputedStyle(el).transitionDelay);
     assert.match(delay, /^0s 0s$/, `${selector} starts at once`);
   }

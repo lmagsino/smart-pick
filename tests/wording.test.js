@@ -61,23 +61,27 @@ test('a deploy publishes index.html and nothing else', () => {
   assert.deepEqual(rules, ['/*', '!index.html']);
 });
 
-// "AI" is in the name because AI built the tool. The page must never say or hint that
-// an AI model chooses, studies or forecasts the numbers.
-const AI_CLAIMS = [
-  /\bAI[- ](picked|picks|chosen|chooses|selected|selects|generated|generates|powered|driven|optimi[sz]ed)\b/i,
-  /\b(powered|picked|chosen|selected|generated|analy[sz]ed) by (an? )?AI\b/i,
-  /\b(thinking|analy[sz]ing|learning|calculating|crunching)\b/i,
-  /\b(machine learning|neural|algorithm knows|trained on)\b/i,
+// The model is real but small: it rates how much each number is played. The page and the
+// README must never dress it up, show it at work, or hint that it can tell what will be drawn.
+const AI_OVERCLAIMS = [
+  /\b(thinking|analy[sz]ing|crunching|calculating|computing)\b/i,
+  /\b(neural|deep learning|superintelligen\w*|powered by AI)\b/i,
+  /\b(AI|model|algorithm)\s+(knows|foresees|forecasts|expects|beats)\b/i,
+  /\b(smart(er)?|best|better|optimal|strong(er)?) (numbers|tickets|combinations?)\b/i,
+  /\bmore likely to (win|be drawn|come up|hit)\b/i,
 ];
+// The one sentence that may use "more likely to win": it says that nothing is.
+const NOTHING_IS = /No (combination|number|ticket) is more likely to (win|be drawn) than any other/g;
 
-test('the page never claims that AI picks or studies the numbers', () => {
+test('the page says what the model does and what it cannot do, and nothing bigger', () => {
   const page = visibleText(readIndex());
-  for (const claim of AI_CLAIMS) assert.doesNotMatch(page, claim);
-  assert.match(page, /Built with AI\. Your numbers are picked at random on your device, not by an AI model\./);
+  for (const claim of AI_OVERCLAIMS) assert.doesNotMatch(page.replace(NOTHING_IS, ''), claim);
+  assert.match(page, /A small machine-learning model went through ?\S* draws from 2026 and learned how much each number is played\./);
+  assert.match(page, /The model cannot tell which numbers will be drawn\. No model can\./);
 });
 
-test('the README never claims that AI picks or studies the numbers', () => {
+test('the README says what the model does and what it cannot do, and nothing bigger', () => {
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
-  for (const claim of AI_CLAIMS) assert.doesNotMatch(readme, claim);
+  for (const claim of AI_OVERCLAIMS) assert.doesNotMatch(readme.replace(NOTHING_IS, ''), claim);
+  assert.match(readme, NOTHING_IS);
 });
-

@@ -4,12 +4,16 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { ROOT } = require('./helpers/page-source');
-const { loadDraws, build, report } = require('../model/train');
+const { ROOT, loadModel, modelSource } = require('./helpers/page-source');
+const { setProblems } = require('./helpers/rules-oracle');
+const spec = require('./helpers/spec');
+const { loadDraws, train, build, pageModel, report } = require('../model/train');
 
 const NUMBERS = 58;
 const BIRTHDAY_MAX = 31;
 const POOL_TOLERANCE = 0.002;
+const SETS_PER_CASE = 2_000;
+const TICKETS_PER_GAME = 20_000;
 const GAME_MAX = { '6/42': 42, '6/45': 45, '6/49': 49, '6/55': 55, '6/58': 58 };
 
 const saved = JSON.parse(fs.readFileSync(path.join(ROOT, 'model', 'weights.json'), 'utf8'));
@@ -101,4 +105,82 @@ test('with the winner counts shuffled between draws, the same method finds nothi
   console.log(`  shuffled: correlation ${check.correlation}, two halves agree ${check.halvesAgree}`);
   assert.ok(Math.abs(check.correlation) < 0.2, `correlation ${check.correlation}`);
   assert.ok(Math.abs(check.halvesAgree) < 0.4, `halves agree ${check.halvesAgree}`);
+});
+
+// From here on: the model as it runs inside index.html.
+
+test('the model inside index.html is the trained model', () => {
+  assert.deepEqual(loadModel().MODEL, pageModel(saved));
+});
+
+test('the model block is pure: no screen code, no storage, no Math.random', () => {
+  assert.doesNotMatch(modelSource(), /document|window|localStorage|navigator|Math\s*\.\s*random/);
+});
+
+test('the page compares as many random sets as the changes file says', () => {
+  const { candidateCount, MAX_LINES } = loadModel();
+  for (let count = 1; count <= MAX_LINES; count++) assert.equal(candidateCount(count), spec.candidates[count], `${count} tickets`);
+});
+
+// generateLines is replaced by a queue of known sets, so the choice can be checked by hand.
+test('the model keeps the least played of the sets it is given, and only asks for as many as it should', () => {
+  const total = lines => lines.flat().reduce((sum, n) => sum + saved.weights[n - 1], 0);
+  for (const [label, count] of [['6/42', 1], ['6/58', 1], ['6/45', 2], ['6/55', 5]]) {
+    const real = loadModel();
+    const game = real.GAMES.find(g => g.label === label);
+    const offered = Array.from({ length: spec.candidates[count] + 3 }, () => real.generateLines(game, count));
+    const calls = [];
+    const fake = (...args) => { calls.push(args); return offered[calls.length - 1]; };
+    const { pickLeastPlayed } = loadModel({ fake }, 'generateLines = fake;');
+    const picked = pickLeastPlayed(game, count);
+    const used = offered.slice(0, spec.candidates[count]);
+    assert.equal(calls.length, used.length, `${label} × ${count}: sets asked for`);
+    for (const args of calls) assert.deepEqual(args, [game, count]);
+    assert.equal(picked, [...used].sort((a, b) => total(a) - total(b))[0], `${label} × ${count}: least played kept`);
+  }
+});
+
+test(`${SETS_PER_CASE.toLocaleString('en-US')} sets kept by the model per game and ticket count contain only valid tickets`, async t => {
+  const model = loadModel();
+  for (const game of model.GAMES) {
+    for (let count = 1; count <= model.MAX_LINES; count++) {
+      await t.test(`${game.label} × ${count}`, () => {
+        for (let i = 0; i < SETS_PER_CASE; i++) assert.deepEqual(setProblems(model.pickLeastPlayed(game, count), game, count), []);
+      });
+    }
+  }
+});
+
+test('the play rate of a game\'s numbers averages exactly 1', () => {
+  const { GAMES, playRate } = loadModel();
+  for (const game of GAMES) {
+    const rates = Array.from({ length: game.max }, (_, i) => playRate(game, i + 1));
+    assert.ok(Math.abs(mean(rates) - 1) < 1e-9, game.label);
+    const expected = Math.exp(saved.weights[8]) / mean(saved.weights.slice(0, game.max).map(Math.exp));
+    assert.ok(Math.abs(playRate(game, 9) - expected) < 1e-9, `${game.label}: number 9`);
+  }
+});
+
+// The fair comparison: weights learned from half the draws choose, weights from the other half judge.
+test('tickets the model keeps are played less than plain random tickets, judged by draws it did not learn from', () => {
+  const draws = loadDraws();
+  const chooser = train(draws.filter((_, i) => i % 2 === 0));
+  const judge = train(draws.filter((_, i) => i % 2 === 1));
+  const model = loadModel({ chooser }, 'MODEL.weights = chooser;');
+  for (const game of model.GAMES) {
+    const base = mean(judge.slice(0, game.max).map(Math.exp));
+    const rate = line => mean(line.map(n => Math.exp(judge[n - 1]) / base));
+    const pool = Array.from({ length: game.max }, (_, i) => i + 1);
+    let plain = 0, rules = 0, kept = 0;
+    for (let i = 0; i < TICKETS_PER_GAME; i++) {
+      plain += rate(model.drawLine(pool));
+      rules += rate(model.generateLines(game, 1)[0]);
+      kept += rate(model.pickLeastPlayed(game, 1)[0]);
+    }
+    const [a, b, c] = [plain, rules, kept].map(sum => (sum / TICKETS_PER_GAME) * 100);
+    console.log(`  ${game.label}, average number = 100: any random ticket ${a.toFixed(0)}, with the four rules ${b.toFixed(0)}, kept by the model ${c.toFixed(0)}`);
+    assert.ok(Math.abs(a - 100) < 1.5, `${game.label}: plain tickets sit at the average (${a})`);
+    assert.ok(b < a - 2, `${game.label}: the rules lower it (${b})`);
+    assert.ok(c < b - 4, `${game.label}: the model lowers it further (${c})`);
+  }
 });
