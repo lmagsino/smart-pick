@@ -16,7 +16,7 @@ After every draw, PCSO publishes how many tickets won each prize. When a draw ha
 
 When you press Generate:
 
-1. Your device makes up to 8 random sets of tickets. Every ticket passes the four rules below.
+1. Your device makes up to 32 random sets of tickets. Every ticket passes the four rules below.
 2. The model adds up how much each set's numbers are played.
 3. The page shows the set that fewer people play, and says how it compares with the average.
 
@@ -35,11 +35,11 @@ How much it moves a single ticket, judged by draws the model did not learn from.
 
 | Game | Any random ticket | After the four rules | After the model |
 | --- | --- | --- | --- |
-| 6/42 | 100 | about 94 | about 87 |
-| 6/45 | 100 | about 95 | about 87 |
-| 6/49 | 100 | about 96 | about 86 |
-| 6/55 | 100 | about 93 | about 84 |
-| 6/58 | 100 | about 94 | about 85 |
+| 6/42 | 100 | about 94 | about 83 |
+| 6/45 | 100 | about 95 | about 82 |
+| 6/49 | 100 | about 96 | about 82 |
+| 6/55 | 100 | about 93 | about 79 |
+| 6/58 | 100 | about 94 | about 80 |
 
 Two more checks run with the tests:
 

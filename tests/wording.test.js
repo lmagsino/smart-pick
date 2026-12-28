@@ -85,3 +85,9 @@ test('the README says what the model does and what it cannot do, and nothing big
   for (const claim of AI_OVERCLAIMS) assert.doesNotMatch(readme.replace(NOTHING_IS, ''), claim);
   assert.match(readme, NOTHING_IS);
 });
+
+test('the README gives the largest number of sets the page compares', () => {
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  const most = Math.max(...Object.values(spec.candidates));
+  assert.ok(readme.includes(`Your device makes up to ${most} random sets of tickets.`), `the README should say up to ${most}`);
+});
